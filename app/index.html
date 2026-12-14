@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monster Protocol</title>
+<meta name="theme-color" content="#04070f">
+<meta name="description" content="Fighter strength and conditioning with ranks, skills and a coach voice.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+/* VOICE a training "system" that talks in glowing windows: terse, game-HUD, never cute about safety
+   IDEA an original holographic hunter interface: status window, daily quest, rank gates, skill tree, codex
+   PICTURE the rank path: six glowing hex gates E to S plus the Monster crown, lit only when the logged numbers earn them
+   COLOUR fixed night palette in every theme: blue-black ground with grid, electric cyan, violet rewards, red penalties
+   TYPE Chakra Petch for titles, numbers and labels; Inter for text. LAYOUT title + status, daily quest, rank path, tabs; phone stacks in that order */
+@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/chakra-petch-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/chakra-petch-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/chakra-petch-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#04070f;--ink:#e3f2ff;--mute:#8ba4c1;--line:rgba(80,170,255,.22);--card:rgba(8,20,40,.86);--cy:#36c6ff;--cy2:#8fe8ff;--vi:#a88bff;--red:#ff3d63;--ok:#5dffb0;--glow:0 0 0 1px rgba(54,198,255,.10),0 0 22px rgba(54,198,255,.2),inset 0 0 28px rgba(54,198,255,.06)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;background-color:var(--bg);background-image:radial-gradient(1100px 600px at 75% -10%,rgba(40,110,255,.28),transparent 70%),radial-gradient(800px 520px at -10% 35%,rgba(130,80,255,.16),transparent 70%),linear-gradient(rgba(54,198,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(54,198,255,.045) 1px,transparent 1px);background-size:auto,auto,40px 40px,40px 40px;background-attachment:fixed}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--cy2);outline-offset:2px}
+h1,h2,h3,.num{font-family:"Chakra Petch",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0;color:#fff}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.win{position:relative;background:var(--card);border:1px solid rgba(54,198,255,.5);border-radius:6px;box-shadow:var(--glow)}
+.win::before,.win::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--cy2);pointer-events:none}
+.win::before{top:-3px;left:-3px;border-right:0;border-bottom:0}.win::after{bottom:-3px;right:-3px;border-left:0;border-top:0}
+.wt{font-family:"Chakra Petch",sans-serif;font-weight:600;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--cy2);text-shadow:0 0 8px rgba(54,198,255,.75);padding:9px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--cy);background:rgba(8,20,40,.8);color:var(--cy2);border-radius:4px;padding:0 16px;min-height:44px;font-weight:700;font-family:"Chakra Petch",sans-serif;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--cy);color:#04070f;box-shadow:0 0 16px rgba(54,198,255,.6)}
+.btn.vi{background:var(--vi);border-color:var(--vi);color:#0b0420;box-shadow:0 0 18px rgba(168,139,255,.6)}
+.btn.redb{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 18px rgba(255,61,99,.6)}
+.btn.ghost{border-color:transparent;background:none;color:var(--mute);font-weight:500}
+.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.btn svg{width:14px;height:14px;flex:none}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:stretch;justify-content:space-between}
+.ttl{flex:1 1 320px;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
+.sys{font-family:"Chakra Petch",sans-serif;font-weight:600;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--cy2);margin:0}
+h1{font-size:clamp(40px,6.4vw,62px);text-shadow:0 0 18px rgba(54,198,255,.55);text-wrap:balance}
+.sub{margin:0;color:var(--mute);max-width:48ch}
+.tog{align-self:flex-start}
+.tog[aria-pressed=true]{background:var(--vi);border-color:var(--vi);color:#0b0420}
+.status{flex:0 1 460px}
+.sbody{padding:14px 16px 16px}
+.lvrow{display:flex;gap:14px;align-items:center}
+.medal{flex:none;width:74px;height:74px;filter:drop-shadow(0 0 10px rgba(54,198,255,.6))}
+.lv{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:30px;line-height:1;color:#fff}
+.ttl2{color:var(--cy2);font-weight:600;font-size:15px}
+.xpl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:12px}
+.bar{height:10px;border:1px solid rgba(54,198,255,.5);background:rgba(4,12,26,.9);overflow:hidden;margin-top:4px;border-radius:2px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#36c6ff,#a88bff);box-shadow:0 0 12px rgba(120,160,255,.9);transition:width .5s}
+.attrs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.attrs div{border:1px solid var(--line);background:rgba(54,198,255,.05);padding:6px 8px;border-radius:3px}
+.attrs small{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.attrs b{font-family:"Chakra Petch",sans-serif;font-size:22px;color:#fff;line-height:1.1;display:block}
+.attrs .bar{height:4px;margin-top:4px}
+.statnote{font-size:13px;color:var(--mute);margin:8px 0 0}
+@media(max-width:520px){.attrs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div class="ttl">
+      <p class="sys">Training system · beginner to monster</p>
+      <h1>Monster Protocol</h1>
+      <p class="sub">Fighter strength and conditioning on a high-low week: three hard days, three easy days, one off. Ranks, skills and harder quests open only when your logged numbers earn them.</p>
+      <div class="dqacts" style="margin:0"><button class="btn tog" id="travel" aria-pressed="false">Travel mode: off</button><button class="btn tog" id="bag" aria-pressed="false">Bag: none</button><button class="btn tog" id="tbar" aria-pressed="false">Trap bar: none</button></div>
+    </div>
+    <section class="win status" aria-label="Status"><div class="wt"><span>Status</span><span id="stTitle"></span></div><div class="sbody" id="status"></div></section>
+  </div>
+
+<style>
+.dqrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:22px}
+.dqb{padding:14px 16px 16px}
+.dqb h3{font-size:clamp(22px,3vw,28px);text-shadow:0 0 12px rgba(54,198,255,.5)}
+.dqb p{margin:6px 0 10px;color:var(--mute);font-size:15px}
+.dqacts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.win.pen{border-color:var(--red);box-shadow:0 0 0 1px rgba(255,61,99,.2),0 0 26px rgba(255,61,99,.35),inset 0 0 28px rgba(255,61,99,.08)}
+.win.pen::before,.win.pen::after{border-color:#ff8aa2}
+.win.pen .wt{color:#ffc2cf;text-shadow:0 0 8px rgba(255,61,99,.8)}
+.win.dqdone{border-color:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--line);background:rgba(54,198,255,.06);border-radius:3px;padding:6px 12px 6px 10px;font-size:14px;font-weight:500;min-height:36px;display:inline-flex;gap:6px;align-items:center}
+.chip:hover{border-color:var(--cy);box-shadow:0 0 10px rgba(54,198,255,.35)}
+.chip::before{content:"i";font:700 12px/14px Inter,sans-serif;width:16px;height:16px;border:1px solid var(--cy2);border-radius:50%;color:var(--cy2);text-align:center}
+.chip.new{border-color:var(--vi);color:#e2d8ff}
+</style>
+  <div class="dqrow" id="dqrow"></div>
+
+<style>
+.mapw{margin-top:22px}
+.ladder{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1vw,12px);padding:16px clamp(8px,1.6vw,16px) 6px}
+.rk{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.rk svg{width:clamp(40px,8vw,70px);height:auto}
+.rk span{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(13px,1.8vw,16px)}
+.rk small{font-size:13px;color:var(--mute);line-height:1.2}
+.rk.lock{opacity:.5}
+.rk.cur svg{animation:pulse 2.2s infinite}
+@keyframes pulse{50%{filter:drop-shadow(0 0 16px rgba(54,198,255,.95))}}
+@media(max-width:560px){.rk small{display:none}}
+.weeks{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(3px,.8vw,8px);padding:8px clamp(8px,1.6vw,16px) 14px;border-top:1px solid var(--line);margin-top:8px}
+.wk{background:none;border:1px solid transparent;border-radius:4px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--ink);min-height:44px}
+.wk:hover{background:rgba(54,198,255,.08)}
+.wk.sel{border-color:var(--cy);background:rgba(54,198,255,.12);box-shadow:0 0 14px rgba(54,198,255,.35)}
+.wn{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(13px,2vw,17px);line-height:1}
+.wn.dl{color:var(--vi)}
+.dots{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:34px}
+.dots i{width:5px;height:5px;border-radius:50%;background:rgba(54,198,255,.22)}
+.dots i.on{background:var(--cy);box-shadow:0 0 6px var(--cy)}
+@media(max-width:560px){.weeks{grid-template-columns:repeat(6,minmax(0,1fr))}}
+</style>
+  <section class="win mapw" aria-label="Rank path"><div class="wt"><span>Rank path</span><span id="mapSub"></span></div><div class="ladder" id="ladder"></div><div class="weeks" id="weeks"></div></section>
+</div></header>
+
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:rgba(4,7,15,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:0 max(4vw,16px);overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:14px 12px 11px;font-family:"Chakra Petch",sans-serif;font-weight:600;color:var(--mute);white-space:nowrap;min-height:48px}
+.tabs button[aria-selected=true]{color:#fff;border-color:var(--cy);text-shadow:0 0 10px rgba(54,198,255,.8)}
+.tabs b{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--vi);color:#0b0420;font-size:13px}
+.view[hidden]{display:none}
+.sec-h{font-size:clamp(26px,3.6vw,34px);margin-bottom:10px;text-shadow:0 0 14px rgba(54,198,255,.4)}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+</style>
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" data-v="train" aria-selected="true">Quests</button>
+  <button role="tab" data-v="gate" aria-selected="false">Gate + records</button>
+  <button role="tab" data-v="skills" aria-selected="false">Skills<span id="skCount"></span></button>
+  <button role="tab" data-v="codex" aria-selected="false">Codex</button>
+  <button role="tab" data-v="sys" aria-selected="false">System</button>
+</nav>
+
+<main class="wrap">
+<style>
+.wh{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.wh .t{flex:1}
+.wh h2{font-size:clamp(28px,4.4vw,40px);text-shadow:0 0 14px rgba(54,198,255,.4)}
+.wh p{margin:4px 0 0;color:var(--mute)}
+.nav{width:44px;height:44px;border-radius:4px;border:1px solid rgba(54,198,255,.5);background:rgba(8,20,40,.8);font-size:22px;line-height:1;color:var(--cy2)}
+.nav:disabled{opacity:.3;cursor:default}
+.tag{display:inline-block;font-family:Inter,sans-serif;font-size:13px;font-weight:700;padding:2px 8px;border-radius:3px;border:1px solid var(--vi);color:#d9ccff;background:rgba(168,139,255,.15);vertical-align:middle;margin-left:8px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.day{border:1px solid var(--line);background:rgba(8,20,40,.7);border-radius:4px;padding:8px 10px;text-align:left;min-height:68px;position:relative}
+.day b{display:block;font-size:14px;font-family:"Chakra Petch",sans-serif}
+.day span{display:block;font-size:13px;color:var(--mute);line-height:1.3}
+.day em{font-style:normal;font-size:13px;color:var(--cy2)}
+.day.sel{border-color:var(--cy);box-shadow:0 0 16px rgba(54,198,255,.35)}
+.day.done{background:rgba(54,198,255,.16)}
+.day.done::after{content:"✓";position:absolute;right:8px;top:6px;font-weight:700;color:var(--cy2)}
+.day.off{opacity:.5}
+@media(max-width:760px){.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sess{overflow:hidden}
+.sh{padding:16px 18px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(54,198,255,.12),transparent)}
+.sh h3{font-size:clamp(24px,3.4vw,32px);text-shadow:0 0 12px rgba(54,198,255,.5)}
+.sh p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.sh p b{color:#d9ccff}
+.prog{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap;font-family:"Chakra Petch",sans-serif}
+.ring{width:46px;height:46px;filter:drop-shadow(0 0 6px rgba(54,198,255,.7))}
+.mode{padding:10px 18px;border-bottom:1px solid var(--line);background:rgba(168,139,255,.12);color:#e2d8ff;font-size:15px}
+.blk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px;padding:16px 18px;border-bottom:1px solid var(--line);align-items:start}
+.chk{width:44px;height:44px;border-radius:4px;border:1.5px solid rgba(54,198,255,.7);background:rgba(4,12,26,.9);display:grid;place-items:center}
+.chk svg{width:24px;height:24px;opacity:0}
+.blk.done .chk{background:var(--cy);border-color:var(--cy2);box-shadow:0 0 14px var(--cy)}
+.blk.done .chk svg{opacity:1}
+.blk.done .bt,.blk.done .rx{opacity:.5}
+.bt{font-weight:700;font-size:17px;line-height:1.3}
+.rx{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(19px,2.6vw,24px);line-height:1.15;margin-top:2px;color:#fff}
+.bn{margin:6px 0 0;color:var(--mute);font-size:15px;max-width:70ch}
+.rpe{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:3px;margin-left:8px;vertical-align:2px;white-space:nowrap;border:1px solid var(--cy);color:var(--cy2)}
+.go{border:1px solid var(--cy);background:rgba(54,198,255,.08);color:var(--cy2);border-radius:4px;padding:0 16px;min-height:44px;font-weight:700;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;font-family:"Chakra Petch",sans-serif}
+.go svg{width:14px;height:14px}
+.sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.set{min-height:44px;min-width:64px;padding:0 12px;border:1px solid rgba(54,198,255,.45);border-radius:4px;background:rgba(4,12,26,.9);font-family:"Chakra Petch",sans-serif;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.set::before{content:"";width:14px;height:14px;border:1.5px solid var(--cy2);border-radius:2px;flex:none}
+.set.on{background:rgba(54,198,255,.2);border-color:var(--cy2);color:#fff}
+.set.on::before{background:var(--cy);border-color:var(--cy)}
+.setc{font-family:"Chakra Petch",sans-serif;font-size:13px;color:var(--cy2);font-weight:600;margin-left:8px;white-space:nowrap}
+.sf{display:flex;gap:10px;flex-wrap:wrap;padding:14px 18px}
+.altd{border-top:1px solid var(--line);padding:12px 18px 16px}
+.altd summary{cursor:pointer;font-family:"Chakra Petch",sans-serif;font-weight:600;color:var(--cy2);min-height:44px;display:flex;align-items:center}
+.altd ol{margin:6px 0 0;padding-left:22px;color:var(--mute)}
+.altd li b{color:var(--ink);font-weight:600}
+.ld{margin:8px 0 0;font-size:15px;color:#d9ccff}.ld b{color:#fff}
+.flow{margin:10px 0 0;padding-left:22px;font-size:15px}.flow li{margin-bottom:4px}.flow li::marker{color:var(--cy2);font-weight:700}
+.howto{margin-top:10px;border:1px solid var(--line);border-radius:4px;padding:0 12px;background:rgba(4,12,26,.6)}.howto summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-family:"Chakra Petch",sans-serif;font-weight:600;color:var(--cy2)}.howto h5{margin:12px 0 4px;font-size:15px;color:#fff}.howto ol{margin:0 0 6px;padding-left:22px;font-size:15px}.howto li{margin-bottom:4px}.fx{margin:4px 0 10px;font-size:14px;color:var(--mute)}
+.lockcard,.rest-card{padding:28px 18px;text-align:center;color:var(--mute)}
+.lockcard h3{color:#ffc2cf}
+@media(max-width:700px){.blk{grid-template-columns:auto minmax(0,1fr)}.blk .go{grid-column:1/-1;justify-content:center}}
+</style>
+  <section class="band view" id="v-train">
+    <div class="wh">
+      <button class="nav" id="prevW" aria-label="Previous week">&#8249;</button>
+      <div class="t"><h2 id="wTitle">Week 1</h2><p id="wSub"></p></div>
+      <button class="nav" id="nextW" aria-label="Next week">&#8250;</button>
+    </div>
+    <div class="dqacts" id="modes" style="margin:-4px 0 16px"></div>
+    <div class="days" id="days"></div>
+    <article class="win sess" id="sess"></article>
+  </section>
+
+<style>
+.gate{padding:16px 18px}
+.gate h3{font-size:clamp(24px,3.4vw,30px)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Chakra Petch",sans-serif;color:var(--cy2);font-weight:600;font-size:14px}
+td.r,th.r{text-align:right;white-space:nowrap}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--mute)}
+.gbar{margin:14px 0 4px}
+.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;margin-top:22px}
+.rc{padding:14px 16px}
+.rc b{font-size:17px;color:#fff}
+.rc p{margin:4px 0 10px;color:var(--mute);font-size:14px}
+.best{font-family:"Chakra Petch",sans-serif;font-size:24px;color:#fff;text-shadow:0 0 10px rgba(54,198,255,.5)}
+.best small{font-size:13px;color:var(--mute);font-family:Inter,sans-serif;margin-left:6px}
+.rin{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.rin input,.rin select{flex:1 1 120px;font-size:16px;padding:8px 10px;border:1px solid rgba(54,198,255,.45);border-radius:4px;background:rgba(4,12,26,.9);color:#fff;min-height:44px}
+.stack td::before{color:var(--cy2);font-weight:600}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em}}
+</style>
+  <section class="band view" id="v-gate" hidden>
+    <h2 class="sec-h">Rank gate</h2>
+    <p class="lead">Your rank changes only when the numbers say so. Pass every test but one and clear enough sessions at your current rank, and the gate opens. Standards stop where extra strength stops helping a fighter. Test in a deload week (every 4th week), fresh, after a full warm-up.</p>
+    <div class="win gate" id="gate"></div>
+    <h2 class="sec-h" style="margin-top:30px">Records</h2>
+    <p class="lead">Log a result whenever you test it. A new best earns XP, feeds your stats and can unlock skills instantly. Made a typo? Use Fix to overwrite the best without XP.</p>
+    <div class="recs" id="recs"></div>
+  </section>
+
+<style>
+.skg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.sk{padding:14px 16px}
+.sk small{color:var(--cy2);font-weight:700;font-size:13px}
+.sk b{display:block;font-size:17px;margin:2px 0 4px;color:#fff}
+.sk p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.sk.lock{border-color:var(--line);box-shadow:none;opacity:.8}
+.sk.lock::before,.sk.lock::after{border-color:#3a4f6a}
+.sk.on{border-color:var(--vi);box-shadow:0 0 22px rgba(168,139,255,.35)}
+.sk .st{font-family:"Chakra Petch",sans-serif;font-size:14px;font-weight:700}
+.sk.on .st{color:#d9ccff}
+.sk .bar{height:6px}
+</style>
+  <section class="band view" id="v-skills" hidden>
+    <h2 class="sec-h">Skill tree</h2>
+    <p class="lead">Each skill changes your actual workouts the moment you hit its standard: new drills appear, harder variations replace easier ones, rounds get longer. Locked skills show exactly what you need.</p>
+    <div class="skg" id="skg"></div>
+  </section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.tools input{flex:1 1 220px;font-size:16px;padding:10px 14px;border:1px solid rgba(54,198,255,.5);border-radius:4px;background:rgba(4,12,26,.9);color:var(--ink);min-height:44px}
+.filt{display:flex;flex-wrap:wrap;gap:6px}
+.filt button{border:1px solid var(--line);background:rgba(8,20,40,.8);border-radius:3px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:600}
+.filt button[aria-pressed=true]{background:var(--cy);color:#04070f;border-color:var(--cy)}
+.exg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.exc{text-align:left;padding:14px 16px;min-height:96px;background:var(--card);border:1px solid rgba(54,198,255,.4);border-radius:6px}
+.exc:hover{border-color:var(--cy2);box-shadow:0 0 26px rgba(54,198,255,.35)}
+.exc small{color:var(--cy2);font-weight:700;font-size:13px}
+.exc b{display:block;font-size:17px;margin:2px 0 4px;color:#fff}
+.exc span{color:var(--mute);font-size:14px;line-height:1.4;display:block}
+</style>
+  <section class="band view" id="v-codex" hidden>
+    <h2 class="sec-h">Codex</h2>
+    <p class="lead">Every move in the protocol with exact form. Tap a card, or any chip inside a quest, to open the breakdown.</p>
+    <div class="tools"><input id="q" type="search" placeholder="Search moves, like depth jump or pigeon" aria-label="Search exercises"><div class="filt" id="filt"></div></div>
+    <div class="exg" id="exg"></div>
+  </section>
+
+<style>
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:28px}
+.md{text-align:center;padding:16px 10px}
+.md svg{width:66px;height:66px}
+.md b{display:block;margin-top:6px;color:#fff}
+.md span{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+.md.lock{opacity:.55;box-shadow:none;border-color:var(--line)}
+.bk{padding:16px 18px;margin-bottom:28px}.bk textarea{width:100%;margin-top:12px;font:14px/1.4 ui-monospace,monospace;padding:10px;border:1px solid rgba(54,198,255,.45);border-radius:4px;background:rgba(4,12,26,.9);color:var(--ink)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.rules section{padding:16px 18px}
+.rules h3{font-size:22px;margin-bottom:8px}
+.rules ul{margin:0;padding-left:20px}
+.rules li{margin-bottom:6px}
+.rules li::marker{color:var(--cy2)}
+</style>
+  <section class="band view" id="v-sys" hidden>
+    <h2 class="sec-h">Achievements</h2>
+    <div class="medals" id="medals"></div>
+    <h2 class="sec-h">Backup and move your progress</h2>
+    <div class="win bk"><p class="mute">Copy your whole save (ranks, records, sessions, streaks, settings) as text, or paste a save in to restore it. Use this to move your progress into the standalone app.</p>
+      <div class="dqacts"><button class="btn pri" id="bkCopy">Copy progress</button><button class="btn" id="bkFile" hidden>Download backup file</button></div>
+      <textarea id="bkText" rows="5" spellcheck="false" aria-label="Progress backup text" placeholder="Your backup appears here, or paste one in to import"></textarea>
+      <div class="dqacts"><button class="btn" id="bkImport">Import pasted progress</button><span class="mute" id="bkMsg" style="align-self:center"></span></div></div>
+    <h2 class="sec-h" style="margin-top:28px">System rules</h2>
+    <div class="rules">
+      <section class="win"><h3>How you level</h3><ul><li><b>XP</b> comes from every block, set and session you clear, Daily Quests, new records and rank-ups. Levels show effort.</li><li><b>Rank</b> shows ability. It only moves when you pass a gate trial with logged numbers.</li><li><b>Stats</b> (STR, AGI, END, FLX) are calculated from your records against S-rank standards. VIT is your Daily Quest history. Nothing is given for clicking.</li><li><b>Skills</b> unlock from records and rewrite your quests automatically.</li></ul></section>
+      <section class="win"><h3>The week: high-low</h3><ul><li><b>Mon, home, low:</b> technique rounds with a weekly focus, mixed zone 2, shin and wrist armor.</li><li><b>Tue, gym, high, 45 min:</b> jumps, deadlift (trap bar when available), split squats with Pallof press, row sprints.</li><li><b>Wed, home, low:</b> rope skill, kick technique, TRX strength, deep kick flexibility.</li><li><b>Thu, gym, high, 45 min:</b> power triset, bench and pull-ups, row VO2 intervals.</li><li><b>Fri, gym, low, about 45 min:</b> zone 2 row, Nordics, back extensions, neck, plate pinches, carries.</li><li><b>Sat, home, high:</b> band punches and fight rounds.</li><li>Gym days use supersets to fit 45 minutes. Do your cool-down with that evening's Daily Quest.</li><li><b>Sun:</b> off. Hard days never touch each other, so each one stays truly hard.</li></ul></section>
+      <section class="win"><h3>Base vs fight camp</h3><ul><li><b>Base (default):</b> aerobic base, explosive power and threshold rounds. Run this most of the year.</li><li><b>Fight camp:</b> turn on 6–8 weeks before a fight or test event. Saturday becomes fight simulation, sprints get shorter rest and lifting drops a set to make room.</li><li>Don't run camp longer than 8 weeks; that kind of work peaks fast and wears you down if held.</li></ul></section>
+      <section class="win"><h3>Skill comes first</h3><ul><li>This protocol supports fight skill; it doesn't replace it. Technique rounds are in most home days.</li><li>The biggest upgrade available is a gym with a coach and partners. Once you're drilling and sparring there, cut to the Tue and Thu gym days plus the Daily Quest, and count sparring as your hard Saturday.</li></ul></section>
+      <section class="win"><h3>Daily Quest and penalty</h3><ul><li>10–15 minutes of hip and leg mobility for kicks, every day, rest days included.</li><li>Miss a day and the next day brings a short penalty quest of extra mobility. Clear it to save your streak. Training is never locked.</li><li>The Daily Quest gets harder at C and A rank and adds head-kick drills when that skill unlocks.</li></ul></section>
+      <section class="win"><h3>Bag settings</h3><ul><li><b>None:</b> all striking is shadowboxing, with light boxing-band tension on alternate rounds.</li><li><b>BOB only:</b> Monday technique rounds start with shadowboxing, then move to the BOB with weekly target cues. Saturday alternates BOB rounds and shadowbox rounds. Wednesday kicks use the BOB as a slow height target. No full-power kicks or clinch knees on it.</li><li><b>Heavy bag installed:</b> the same split on the bag, plus bag kick technique and the shin conditioning skill.</li><li><b>Coach voice:</b> during shadowbox, BOB, bag and fight rounds, the timer calls out random combos, kicks and defense, weighted toward the week's focus and your unlocked skills. Set it to voice, text only or off, the pace to easy, normal or fast, and the style to full MMA (punches, kicks, checks, sprawls, level changes) or boxing only (punches, head and body, boxing defense), all from the timer screen.</li><li>Shadowboxing always stays: it's where you practice footwork, angles and defense, which a target can't teach.</li></ul></section>
+      <section class="win"><h3>Effort (RPE)</h3><ul><li><b>3–4</b> easy, full conversation.</li><li><b>5–6</b> working, short sentences.</li><li><b>7–8</b> hard, 2–3 reps or a few words left in you.</li><li><b>9–10</b> all-out, can't talk.</li><li>Max-intent work (jumps, throws, sprints) is about speed. End the set when speed drops.</li></ul></section>
+      <section class="win"><h3>Deloads and testing</h3><ul><li>Every 4th week at a rank is a deload: about 40% less volume, same technique. Your body adapts that week.</li><li>Test records in deload weeks, after a full warm-up, one or two tests per session.</li><li>Failed a gate? Keep training the next block. The weakest number is your focus.</li></ul></section>
+      <section class="win"><h3>Safety</h3><ul><li><b>Knees:</b> always step down from boxes. Depth work stays locked until your strength and jump standards say your tendons are ready. Sharp knee pain: swap to the travel version of that move.</li><li><b>Asthma:</b> inhaler in your bag for sprints and fight rounds.</li><li><b>Hands:</b> wrap for every bag round.</li><li><b>Neck:</b> start with almost no load and progress slowly.</li><li><b>Shins:</b> build kick volume gradually. Sharp pain on one spot of bone means stop kicking that leg.</li><li>Chest pain or pressure, dizziness, unusual breathlessness or palpitations: stop and see a doctor.</li></ul></section>
+      <section class="win"><h3>Recovery</h3><ul><li>Sleep 7–9 hours. With 6 training days a week, sleep decides whether this works.</li><li>Protein about 0.7–1 g per pound of bodyweight daily, spread over 3–4 meals.</li><li>Resting heart rate 7+ bpm above normal two mornings running, or soreness lasting past 48 hours: do that day in travel mode at half volume, or rest.</li><li>Keep cold plunges 4–6 hours away from gym sessions.</li></ul></section>
+    </div>
+  </section>
+</main>
+<p class="mute" id="sync" style="text-align:center;font-size:13px;margin:0 0 30px">Progress saves on this phone. Back it up from the System tab.</p>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(1,3,8,.72)}
+.sheet[hidden]{display:none}
+.sp{width:min(720px,100%);max-height:88vh;overflow:auto;border-radius:8px 8px 0 0;padding:22px max(20px,4vw) 30px;background:rgba(6,16,34,.97);border:1px solid rgba(54,198,255,.5);box-shadow:var(--glow)}
+@media(min-width:760px){.sheet{align-items:center}.sp{border-radius:6px}}
+.sp .x{float:right;width:44px;height:44px;border-radius:4px;border:1px solid rgba(54,198,255,.5);background:none;font-size:22px;color:var(--cy2)}
+.sp small{color:var(--cy2);font-weight:700}
+.sp h3{font-size:clamp(28px,5vw,38px);margin:4px 0 8px}
+.sp .sum{font-size:17px;margin:0 0 14px}
+.sp h4{margin:18px 0 8px;font-size:14px;font-family:"Chakra Petch",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--cy2)}
+.sp ol{padding-left:0;margin:0;list-style:none;counter-reset:s}
+.sp ol li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;margin-bottom:12px}
+.sp ol li::before{content:counter(s);font-family:"Chakra Petch",sans-serif;font-weight:700;width:32px;height:32px;border:1px solid var(--cy2);border-radius:3px;color:var(--cy2);display:grid;place-items:center}
+.sp ul{margin:0;padding-left:20px}.sp ul li{margin-bottom:6px}.sp ul li::marker{color:var(--red)}
+.alt{margin-top:14px;padding:12px 14px;border:1px solid var(--vi);border-radius:4px;background:rgba(168,139,255,.1);font-size:15px}
+.timer{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;color:#fff;background:#03050b radial-gradient(circle at 50% 42%,rgba(168,139,255,.25),transparent 60%);padding:max(18px,env(safe-area-inset-top)) max(18px,4vw) max(22px,env(safe-area-inset-bottom))}
+.timer[hidden]{display:none}
+.timer.work{background:#03050b radial-gradient(circle at 50% 42%,rgba(54,198,255,.38),transparent 62%)}
+.timer.burst{background:#03050b radial-gradient(circle at 50% 42%,rgba(255,61,99,.45),transparent 62%)}
+.timer.done{background:#03050b radial-gradient(circle at 50% 42%,rgba(168,139,255,.4),transparent 62%)}
+.tt{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tt span{font-family:"Chakra Petch",sans-serif;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--cy2);font-size:14px}
+.tt button{width:48px;height:48px;border-radius:4px;border:1px solid rgba(54,198,255,.6);background:none;color:#fff;font-size:24px}
+.tm{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px}
+.tl{font-size:clamp(22px,4.5vw,36px);font-weight:700;max-width:24ch;line-height:1.2;font-family:"Chakra Petch",sans-serif}
+.tbig{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(100px,28vw,240px);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 30px rgba(54,198,255,.9)}
+.burst .tbig{text-shadow:0 0 34px rgba(255,61,99,.95)}
+.tnx{color:var(--mute);font-size:17px;min-height:1.5em}
+.tcall{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:clamp(28px,7vw,48px);color:var(--cy2);text-shadow:0 0 18px rgba(54,198,255,.8);min-height:1.3em;line-height:1.15}
+.tcall.pop{animation:cpop .35s}
+@keyframes cpop{0%{transform:scale(.7);opacity:.3}100%{transform:scale(1);opacity:1}}
+.tset{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.tset button{min-height:44px;padding:0 14px;border-radius:4px;border:1px solid rgba(54,198,255,.5);background:rgba(8,20,40,.8);color:var(--cy2);font-weight:600;font-family:"Chakra Petch",sans-serif}
+.tset button[hidden]{display:none}
+.tbar{height:6px;border:1px solid rgba(54,198,255,.4);background:rgba(4,12,26,.9);overflow:hidden;margin:10px 0 18px}
+.tbar i{display:block;height:100%;background:linear-gradient(90deg,#36c6ff,#a88bff)}
+.tc2{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.tc2 button{min-height:56px;min-width:130px;border-radius:4px;border:1px solid var(--cy);background:rgba(8,20,40,.8);color:var(--cy2);font-weight:700;font-size:18px;font-family:"Chakra Petch",sans-serif}
+.tc2 button.main{background:var(--cy);color:#04070f}
+.restbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:25;width:min(560px,calc(100% - 24px));padding:12px 16px 14px;background:rgba(6,16,34,.97);border:1px solid var(--vi);border-radius:6px;box-shadow:0 0 30px rgba(168,139,255,.45)}
+.restbar[hidden]{display:none}
+.rbt{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:14px;color:var(--mute)}
+.rbt span:first-child{font-family:"Chakra Petch",sans-serif;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#d9ccff}
+.rbm{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rbm .num{font-size:46px;font-variant-numeric:tabular-nums;min-width:3.2ch}
+.rbb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.rbb button{min-height:44px;padding:0 12px;border-radius:4px;border:1px solid rgba(54,198,255,.5);background:rgba(8,20,40,.8);color:var(--cy2);font-weight:700}
+.rbb button.main{background:var(--vi);border-color:var(--vi);color:#0b0420}
+.restbar .tbar{margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,40px);opacity:0;z-index:40;color:#fff;padding:12px 20px;font-weight:700;transition:.3s;pointer-events:none;max-width:calc(100% - 32px);text-align:center;font-family:"Chakra Petch",sans-serif;background:rgba(6,16,34,.97);border:1px solid var(--cy);border-radius:6px}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.toast.big{border-color:var(--vi);box-shadow:0 0 30px rgba(168,139,255,.6);font-size:20px;padding:14px 24px}
+.toast.big::before{content:"System message";display:block;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#d9ccff;font-weight:600;margin-bottom:2px}
+body.resting .toast{bottom:150px}body.resting main{padding-bottom:150px}
+</style>
+<div class="sheet" id="sheet" hidden><div class="sp" role="dialog" aria-modal="true" aria-labelledby="shT" id="sp"></div></div>
+<div class="timer" id="timer" hidden>
+  <div class="tt"><span id="tBlk"></span><button id="tX" aria-label="Close timer">&times;</button></div>
+  <div class="tset"><button id="tV">Coach: voice</button><button id="tPace">Callout pace: normal</button><button id="tStyle">Style: full MMA</button></div>
+  <div class="tm"><div class="tl" id="tL"></div><div class="tbig" id="tT">0:00</div><div class="tcall" id="tC" aria-live="assertive"></div><div class="tnx" id="tN"></div></div>
+  <div class="tbar"><i id="tB"></i></div>
+  <div class="tc2"><button id="tSkip">Skip</button><button class="main" id="tP">Pause</button></div>
+</div>
+<div class="restbar" id="rest" hidden>
+  <div class="rbt"><span id="rLbl">Rest</span><span id="rNext"></span></div>
+  <div class="rbm"><div class="num" id="rT">0:00</div><div class="rbb"><button id="rMinus">−15 s</button><button id="rPlus">+15 s</button><button id="rSkip" class="main">Done</button></div></div>
+  <div class="tbar"><i id="rB"></i></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const c01=x=>Math.max(0,Math.min(1,x||0));
+const ds=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>ds(new Date());
+const addDays=(s,n)=>{const p=s.split("-").map(Number);return ds(new Date(p[0],p[1]-1,p[2]+n))};
+
+/* ---------- codex ---------- */
+const EX={
+wug:{n:"Gym warm-up",c:"Prep",s:"6 minutes before Tuesday and Thursday. It raises body temperature, wakes up the hips and shoulders, and preps the tendons for jumping.",st:["Row 2:00 at tank level 6–8, starting very easy and finishing at a light sweat. Nose breathing.","Band pull-aparts × 15: hold a light band at shoulder height, arms straight. Pull the band apart until it touches your chest by squeezing your shoulder blades together, then return slowly.","Band lateral walks × 10 steps each way: loop a mini band just above your knees. Quarter-squat, toes forward, and step sideways without letting your knees cave in.","Leg swings: hold a wall. 10 swings front to back, then 10 side to side across your body, each leg. Start small and get bigger.","Pogo hops 2 × 10: small, quick bounces on the balls of your feet with stiff ankles and nearly straight knees. Quiet landings.","World's greatest stretch × 3 per side: long lunge, both hands inside the front foot, back knee down. Rotate the arm on the front-leg side up to the ceiling, follow it with your eyes.","Then do the warm-up sets listed in your first lift. Never go straight to working weight."],fx:["Skipping the ramp-up sets on deadlift or bench","Rowing hard in the warm-up"]},
+wuh:{n:"Home warm-up",c:"Prep",s:"8 minutes before every home session.",st:["Easy rope 3:00 at a relaxed bounce. Missed a turn? Just restart.","Joint circles 1:30, 10 each: neck side to side and nodding (no full head rolls), shoulders forward and back, wrists, hips, knees, ankles.","World's greatest stretch × 3 per side (see the gym warm-up).","Inchworms × 5: hands to the floor, walk them out to a push-up position, do one push-up, walk your feet up to your hands, stand.","Shadowbox 2:00 in stance, light jabs and crosses while stepping, building from 50% to 70% effort."],fx:["Rushing it to save time"]},
+wut:{n:"Travel warm-up",c:"Prep",s:"No equipment, 8 minutes.",st:["Ghost rope 3:00: bounce on the balls of your feet and turn your wrists as if holding a rope.","Joint circles 1:30, neck to ankles.","World's greatest stretch × 3 per side.","Inchworms × 5.","Shadowbox 2:00, building to 70%."]},
+cooldown:{n:"Cool-down",c:"Prep",s:"5 minutes after home sessions, or with the evening Daily Quest after gym days. Brings your heart rate down and loosens what the session tightened.",st:["Walk and breathe 1:00: in through the nose for 4 counts, out through the mouth for 6.","Couch stretch 45 s per side: kneel with one shin up a couch or wall behind you, other foot forward. Squeeze the back-leg glute and stay tall.","Figure-4 stretch 45 s per side: on your back, cross one ankle over the opposite knee and pull that thigh toward your chest.","Child's pose 45 s: knees wide, sit back on your heels, arms reaching forward.","Doorway chest stretch 30 s per side, then wrist stretches 30 s each way (palm up, pull fingers back; palm down, pull the hand toward you)."],fx:["Bouncing in stretches"]},
+bob:{n:"BOB (body opponent bag)",c:"Striking",s:"A freestanding human-shaped target: trains aim, distance and real target heights. Not for full-power kicks.",st:["Fill the base with sand, not water, and set it on a rubber mat so it slides less.","Set its height so the chin sits at your own chin height.","Wrap your hands and wear bag gloves; the face is firmer than it looks.","Find your range: your jab should land with a slight bend left in the elbow. Step in to strike, then step out or angle off.","Aim at real targets: chin and temple for straights and hooks, the liver (low on its right side, where your lead hook lands) and ribs for body shots.","Punch up to 70–80% power and kick at 50–70%. Full-power kicks and teeps rock or tip it."],fx:["Standing square in front of it with planted feet","Clinch knees (it tips over)","Full-power kicks"]},
+techround:{n:"Technique rounds",c:"Striking",s:"Low-intensity skill rounds with a weekly focus. Perfect reps, relaxed breathing, about 50–70% power.",st:["Read this week's focus in the quest card before you start.","Start each round in your stance (see MMA stance). Move first: two or three step-drags before your first strike.","Throw one combo from the focus, then move: step out, pivot off, or circle. Then throw again. About one combo every 3–4 seconds.","Exhale sharply on every strike (\"tss\") and bring every hand straight back to your face.","Stay at a pace where you could talk. If you're breathing hard, slow down: this is practice, not conditioning.","Last 30 s of each round: free work, anything you like."],fx:["Turning it into a conditioning round","Standing still between combos","Dropping your hands as you tire"]},
+threshold:{n:"Threshold fight rounds",c:"Engine",s:"Saturday base-phase rounds: the hardest pace you could hold for a whole fight, with a 10 s burst each minute.",st:["Every minute has two parts; the timer calls them.","0:00–0:50: steady hard output. Combos with kicks, moving constantly, RPE 7. You can say a few words but not sentences.","0:50–1:00: burst. Straight punches as fast as you can, RPE 10.","Then straight back into the steady pace for the next minute.","Rest between rounds: walk, breathe in through the nose and out through the mouth, shake out your arms.","Your last round should look like your first. If you fade badly, start slower next time."],fx:["Going all-out early and fading","Standing still in the steady part"]},
+zrow:{n:"Zone 2 row",c:"Engine",s:"Easy aerobic base on the fluid rower: the engine that recovers you between rounds.",st:["Set the tank dial to level 6–8 and match LEVEL on the console.","Feet strapped with the strap across the widest part of your foot. Start with arms straight, shins vertical, back tall.","Each stroke: drive with the legs first, then lean back slightly, then pull the handle to your lower ribs. Return in reverse: arms out, body forward, then bend the knees.","Rate (strokes per minute) 20–24. Keep it smooth, not powerful.","Effort: breathe through your nose and talk in full sentences. If you have a heart rate reading, about 120–140.","Note your average pace (500/M) at the end. Next week, same effort, see if it's faster."],fx:["Drifting into a hard pace","Pulling with the arms before the legs finish","Level set too high (above 10)"]},
+backext:{n:"Weighted back extension",c:"Strength",s:"Glutes, hamstrings and lower back through the hip hinge. Pairs with Nordics, which train the hamstrings by bending the knee.",st:["Set the pad just below your hip crease so you can bend freely at the hips. Hook your heels under the rear pads.","Hold the plate against your chest with arms crossed over it.","Lower slowly (2 s) by hinging at the hips with a flat back, until you feel a stretch in your hamstrings.","Squeeze your glutes to rise until your body is in a straight line from heels to head. Pause 1 s.","Stop at straight; don't arch backward past it. Exhale on the way up."],fx:["Hyperextending at the top","Rounding the back to get lower","Swinging fast"]},
+floorext:{n:"Floor back extension",c:"Bodyweight",s:"Travel version of the back extension.",st:["Lie face down, legs straight, hands lightly at your temples.","Squeeze your glutes first.","Lift your chest and legs a few inches off the floor at the same time.","Hold 2 s, lower slowly over 2 s. Keep your eyes on the floor so your neck stays neutral."],fx:["Cranking the neck up","Using momentum"]},
+nordic:{n:"Nordic hamstring curl",c:"Strength",s:"The best-proven hamstring injury preventer for kicking and sprinting. Only the lowering counts.",st:["Kneel on a pad or folded mat. Anchor your ankles under a bar, the back-extension pads, or a loaded barbell on the floor (or have someone hold them).","Body straight from knees to head, glutes squeezed, arms ready in front of your chest like a push-up catch.","Lower your body forward as slowly as you can, fighting the whole way with your hamstrings. Aim for 3–5 s.","When you can't hold it anymore, catch yourself with your hands.","Push off the floor just enough to get back up. That's one rep.","Expect hamstring soreness the first 1–2 weeks. It fades fast."],fx:["Bending at the hips to make it easier","Dropping fast instead of fighting"],alt:"Too hard? Only lower partway, or hold a band anchored in front of you for help."},
+tibraise:{n:"Tibialis raise",c:"Strength",s:"Front-of-shin strength. Part of shin and knee armor for kicking.",st:["Stand with your back and hips against a wall, feet a full step out in front.","Keep your legs straight and heels on the floor.","Pull your toes and the front of your feet up toward your shins as high as you can. Hold 1 s.","Lower slowly. You'll feel the front of your shins burn by rep 15.","Make it harder by stepping farther from the wall."],fx:["Bending the knees","Bouncing quickly"]},
+platepinch:{n:"Plate pinch",c:"Strength",s:"Finger and thumb strength for the clinch and controlling wrists.",st:["Put two smooth plates together, smooth sides facing out.","Grab them from the top: fingers on one side, thumb on the other.","Stand tall with the plates hanging at your side, not touching your leg.","Hold for the time, then switch hands.","Progress by adding time first, then by using more or heavier plates."],fx:["Resting the plates against your leg","Shrugging the shoulder up"],alt:"Too hard? Use two 5 lb plates, or pinch a single plate by its rim."},
+wristcurl:{n:"Wrist curls",c:"Strength",s:"Wrist and forearm armor for punching.",st:["Sit with your forearms on your thighs, wrists just past your knees, a light dumbbell in each hand.","Palms up: let the dumbbells roll down to your fingertips, then curl your wrists up as high as you can. 15 reps.","Palms down (reverse curls): lift the backs of your hands up as high as you can. 15 reps.","Slow and full range. These should burn, not strain."],fx:["Going heavy","Moving the forearms instead of the wrists"]},
+fingerplank:{n:"Fingertip plank",c:"Bodyweight",s:"Travel grip work.",st:["Get into a plank on your fingertips, knees down to start.","Fingers spread and slightly bent, like claws.","Hold for the time, breathing normally.","Progress to knees up. Stop at any joint pain."],fx:["Fingers collapsing flat"]},
+shin:{n:"Shin conditioning",c:"Striking",s:"Skill unlock. Progressive bag kicks toughen the shins gradually.",st:["Kick the heavy bag with the lower shin (a hand's width above the ankle) at 50–70% power.","Use full roundhouse form: pivot, turn the hip over, hands up.","Start at 2 × 20 per leg and add about 5 kicks per leg each week.","Bruising is normal early. Sharp pain on one spot of bone isn't: stop kicking that leg until it settles.","Don't roll or beat your shins with objects. Gradual load is what works."],fx:["Full power from day one","Kicking with the foot or ankle"]},
+contrast:{n:"Contrast pairs",c:"Plyo",s:"Skill unlock. A heavy set primes your nervous system, so the jumps after it go higher.",st:["Finish a heavy deadlift set.","Rest 60–90 s so you're no longer out of breath.","Do 3 max-effort box jumps, stepping down each time.","Take the rest of your normal rest, then do the next deadlift set."],fx:["Jumping while still out of breath"]},
+boxjump:{n:"Box jump, step down",c:"Plyo",s:"Max-height jump with no landing stress: you step down instead of dropping.",st:["Choose a box you land on in a quarter squat; 16–18 in is a good start for most people. Your training box sits about 4 in below your tested max.","Stand about a foot from the box, feet hip-width.","Swing your arms back and dip quickly to a quarter squat.","Swing the arms forward and up and jump as high as you can, as if trying to touch the ceiling.","Land softly on the whole foot, knees over toes (not caving in), hips back.","Stand tall on the box, then step down one foot at a time. Reset fully before the next rep."],fx:["A box so high you land in a deep squat","Knees caving on the landing","Jumping back down"]},
+latbound:{n:"Lateral bound, stick",c:"Plyo",s:"Side-to-side power: the push-off behind angles and switch kicks.",st:["Stand on your right leg, knee slightly bent, left foot off the floor.","Swing your arms and push off hard sideways to the left, as far as you can.","Land on your left leg only.","Freeze for 2 s: knee over toes, hips level, chest up.","Bound back to the right. That's one rep per side."],fx:["Knee collapsing inward on landing","Putting the other foot down to save balance"]},
+depthdrop:{n:"Depth drop",c:"Plyo",s:"Skill unlock. Teaches your tendons to absorb force before depth jumps.",st:["Stand on a 12–18 in box.","Step off with one foot (don't jump off) and fall straight down.","Land on both feet at once in an athletic quarter squat, quiet and stiff.","Freeze 2 s, then step back up."],fx:["Loud, deep landings","Knees driving far forward"]},
+depthjump:{n:"Depth jump",c:"Plyo",s:"Skill unlock. The shock method: elastic power for kicks, level changes and explosions off the cage.",st:["Stand on a 12–18 in box, a jump-able space in front of you.","Step off (don't jump off).","Land on the balls of your feet with short, stiff legs.","Rebound up instantly, as high as you can. Ground contact should feel like a hot floor.","Land softly and reset fully. Every rep fresh."],fx:["Sinking deep on contact (box too high)","Pausing on the floor","Doing them tired"]},
+slbox:{n:"Single-leg box jump",c:"Plyo",s:"Skill unlock. Single-leg power and landing control.",st:["Low box, 12–18 in.","Stand on one leg, a foot from the box.","Dip and jump onto the box, landing on the same leg.","Stick it 2 s with your knee over your toes, then step down with both feet.","Do all reps on one leg, then switch."],fx:["Knee caving inward"]},
+broadjump:{n:"Standing broad jump",c:"Plyo",s:"Horizontal power. Also a record test.",st:["Feet hip-width, toes behind a line.","Swing your arms back and hinge your hips.","Drive the arms forward and explode out as far as you can.","Land on both feet and stick it for 2 s without stepping.","For the record: measure from the line to the back of your rearmost heel. Best of 3."],fx:["Falling forward on landing (doesn't count)"]},
+squatjump:{n:"Squat jump",c:"Plyo",s:"No-equipment leg power.",st:["Feet shoulder-width, hands at your chest.","Dip quickly to a quarter squat.","Jump as high as you can, swinging the arms up.","Land softly with bent knees, stand, reset. Each rep is separate."],fx:["Bouncing continuous reps when tired"]},
+tbjump:{n:"Trap-bar jump",c:"Plyo",s:"Loaded jump: bridges the gap between strength and speed.",st:["Load the trap bar to 20–30% of your deadlift max (see the load line).","Stand in the middle, grab the handles, quarter squat.","Jump as high as you can, arms long.","Land softly with bent knees, reset, repeat."],fx:["Going so heavy the jump gets slow"]},
+expush:{n:"Explosive push-up",c:"Plyo",s:"Upper-body speed for punches.",st:["Hands just outside your shoulders, body rigid from head to heels, glutes squeezed.","Lower under control in about 1 s until your chest is a fist's height from the floor.","Push so hard your hands leave the floor (or bench).","Land with soft elbows and reset before the next rep."],fx:["Sagging hips","Grinding slow reps (lower the surface instead)"],alt:"Hands not leaving the floor? Put them on a bench or counter. Too easy? Switch to clap push-ups."},
+clap:{n:"Clap push-up",c:"Plyo",s:"Explosive pressing for punching speed.",st:["Push-up position, body rigid.","Lower 1 s.","Explode up and clap once in the air.","Catch with soft, bent elbows and reset before the next rep."],fx:["Landing on locked elbows","Hips sagging"]},
+deadlift:{n:"Deadlift",c:"Strength",s:"Your main lower-body strength lift until a trap bar arrives.",st:["Bar over the middle of your foot, feet hip-width, toes slightly out, shins about an inch from the bar.","Hinge down and grip the bar just outside your legs, double overhand.","Push your chest up and squeeze your armpits down (as if holding oranges there). Pull the slack out until the bar clicks against the plates.","Big breath into your belly, brace as if about to be punched.","Push the floor away. The bar stays against your legs the whole way; hips and shoulders rise together.","Stand tall, squeeze the glutes, don't lean back. Lower along the same path and reset your breath every rep.","Always do the warm-up sets listed. Jumping from one light set to heavy weight is a classic way to tweak your back."],fx:["Rounded lower back","Bar drifting away from the legs","Hips shooting up first","Bouncing reps off the floor"],alt:"Can't keep a flat back at the bottom? Pull from plates stacked 2–4 in high. Grip slipping? Chalk, or switch one hand under (mixed grip) on the heaviest sets only."},
+jumpshrug:{n:"Hang jump shrug",c:"Plyo",s:"Loaded jump with a straight bar: the explosive hip snap of an Olympic lift without the catch.",st:["Load the bar (see the load line, about 35% of your deadlift max). Deadlift it to standing.","Slide it down to mid-thigh by pushing your hips back, knees slightly bent, arms long, chest over the bar.","Jump as hard as you can: snap your hips and knees straight so your feet leave the floor.","Shrug your shoulders up hard at the top, arms staying straight.","Land softly with bent knees, bar back at your thighs. Reset each rep.","Your feet must leave the floor every rep. If they barely do, it's too heavy; if it feels like nothing, add 10 lb."],fx:["Bending the arms to pull","Feet not leaving the floor","Going so heavy it slows down"]},
+trapdl:{n:"Trap-bar deadlift",c:"Strength",s:"Main lower-body strength lift when a trap bar is available.",st:["Stand in the middle of the bar, handles at your mid-foot.","Push your hips back, grab the handles, chest up, shoulders over the handles.","Big breath into your belly, brace.","Push the floor away. Hips and shoulders rise together. Stand tall and squeeze your glutes.","Lower under control and reset your brace every rep."],fx:["Rounded lower back","Hips shooting up first","Jerking the bar off the floor"]},
+rfess:{n:"Rear-foot elevated split squat",c:"Strength",s:"Single-leg strength. Builds the stance leg that holds you up when you kick.",st:["Stand two steps in front of a bench, facing away. Put the top of one foot on the bench behind you, laces down.","Hold the dumbbells at your sides (see the load line).","Lower your back knee straight down until it's 1–2 inches off the floor. Take 2 s down.","Your front shin stays roughly vertical, torso tall or slightly forward.","Push up through your whole front foot. Do all reps on that leg, then switch.","Front knee drifting way past your toes? Scoot the front foot forward."],fx:["Front knee caving in","Pushing off the back foot","Bouncing at the bottom"]},
+slrdl:{n:"Single-leg RDL",c:"Bodyweight",s:"Hamstrings, balance and hip control for kicking.",st:["Stand on one leg with a soft knee.","Hinge your hips back while the free leg reaches straight behind you; arms hang down.","Back flat, hips square to the floor. Lower 3 s until you feel the hamstring stretch.","Squeeze the glute to stand. All reps on one side, then switch."],fx:["Hips opening toward the ceiling","Rounding the back"]},
+pallof:{n:"Pallof press",c:"Strength",s:"Anti-rotation core: keeps your trunk solid when strikes land. Your torso shouldn't move at all.",st:["Anchor a band at chest height to a rack or post. Stand sideways to it.","Hold the band with both hands at the middle of your chest. Step away until you feel solid tension.","Feet shoulder-width, knees soft, glutes and abs tight.","Press your hands straight out in front of you. Hold 2 s while the band tries to twist you toward the anchor. Don't let it.","Bring the hands back to your chest. That's one rep. Do 10, then turn around and do 10 facing the other way.","Too easy? Step farther from the anchor or use a heavier band."],fx:["Rotating toward the anchor","Holding your breath"]},
+copen:{n:"Copenhagen plank",c:"Strength",s:"Inner-thigh and groin strength. Protects you in sprawls, shots and high kicks.",st:["Lie on your side next to a bench or couch, forearm on the floor under your shoulder.","Put your top leg on the bench: knee on it (easier) or ankle on it (harder).","Lift your hips so your body is straight from head to top foot.","Bottom leg hangs free, or rests on the floor to start.","Hold the time, breathing steadily, then switch sides."],fx:["Hips sagging","Holding your breath"]},
+deadbug:{n:"Dead bug",c:"Bodyweight",s:"Core control with breathing.",st:["On your back, arms straight up to the ceiling, hips and knees at 90°.","Press your lower back flat into the floor.","Slowly lower your right arm overhead and straighten your left leg toward the floor, exhaling.","Return and switch sides. Your lower back never lifts."],fx:["Lower back arching off the floor"]},
+bench:{n:"Bench press",c:"Strength",s:"Main upper-body strength lift.",st:["Lie with your eyes under the bar. Set the safeties just below chest height, or have a spotter.","Pinch your shoulder blades together and down, small arch in the upper back, feet planted.","Grip just outside shoulder width. Unrack with straight arms over your shoulders.","Lower to your lower chest in about 2 s, elbows roughly 45° from your body.","Press up and slightly back, fast. Exhale at the top.","Always do the warm-up sets listed first."],fx:["Elbows flared to 90°","Butt lifting off the bench","Bouncing the bar off your chest"]},
+pullup:{n:"Pull-up",c:"Strength",s:"Pulling strength for the clinch and grappling.",st:["Hang from the bar with hands just outside shoulder width, palms facing away.","Pull your shoulder blades down and back first.","Pull your chest toward the bar until your chin clears it.","Lower in 2 s all the way to a full hang. That's one rep."],fx:["Kipping or swinging","Half reps"],alt:"Can't do the reps yet? Loop a band over the bar and under one knee or foot, or do slow 5 s lowerings from the top."},
+wpullup:{n:"Weighted pull-up",c:"Strength",s:"Skill unlock at 8 strict reps.",st:["Hang a plate from a dip belt, or squeeze a dumbbell between your feet (see the load line).","Same strict form as the pull-up: shoulder blades down, chin over the bar, 2 s down.","Add 5 lb when all sets hit 5 clean reps."],fx:["Losing full range"]},
+lmpunch:{n:"Landmine rotational punch",c:"Strength",s:"Loaded cross. Trains the hip-to-fist chain that makes punches land hard.",st:["Load the landmine sleeve (see the load line). Pick up the end of the bar and hold it in your rear hand at your rear shoulder.","Fight stance, side-on to the bar, lead foot forward.","Pivot your rear foot and turn your hips first, exactly like throwing a cross.","Let the shoulder and arm finish, pressing the bar end up and out explosively.","Return to your shoulder under control. Do all reps, then switch stance for the other side.","Add 5–10 lb when every rep stays fast."],fx:["Arm-only press","No rear-foot pivot"]},
+farmer:{n:"Heavy farmer carry",c:"Strength",s:"Grip, traps, core and posture: clinch armor.",st:["Pick up the dumbbells (see the load line) like a deadlift: hips back, chest up.","Stand tall, shoulders down and back, abs braced.","Walk with short, fast steps for 40 m (about 20 m out and back).","Set them down with a flat back. Don't drop them."],fx:["Leaning to one side","Shrugged shoulders","Weights swinging"]},
+neck:{n:"Neck, 4-way band",c:"Strength",s:"A strong neck absorbs shots better. Start almost unloaded.",st:["Loop the lightest band around your head (a folded towel underneath helps), anchored at head height.","Face the anchor and step back to light tension.","Slowly nod your chin back to look at the ceiling, then return: 12 reps (this trains the back of the neck).","Turn your back to the anchor and nod forward for 12, then each side facing sideways for 12.","Small range, 2 s each way, never jerky."],fx:["Heavy bands early","Fast jerky reps"]},
+neckiso:{n:"Neck isometrics",c:"Bodyweight",s:"Travel neck work.",st:["Put your hand on your forehead and push your head into it without letting it move, 10 s at about half effort.","Repeat with the hand on the back of your head, then each side.","Breathe throughout."],fx:["Holding your breath","Pushing at max effort"]},
+pikepush:{n:"Pike push-up",c:"Bodyweight",s:"No-equipment overhead strength.",st:["Hands on the floor shoulder-width, hips high so your body makes an upside-down V.","Bend your elbows and lower the top of your head toward a spot just in front of your hands.","Press back up until your arms are straight.","Feet closer to your hands makes it harder."],fx:["Elbows flaring wide"]},
+pushup:{n:"Push-up",c:"Bodyweight",s:"Pressing endurance.",st:["Hands just outside your shoulders, body rigid, glutes squeezed.","Lower your chest to a fist's height from the floor, elbows about 45° from your body.","Press up without the hips sagging. Exhale on the way up."],fx:["Sagging hips","Half reps"]},
+invrow:{n:"Table row",c:"Bodyweight",s:"No-equipment pulling.",st:["Test that the table is sturdy enough first.","Lie under it and grip the edge, hands shoulder-width.","Body straight from heels to head, heels on the floor.","Pull your chest to the table, squeezing your shoulder blades, then lower slowly."],fx:["Hips sagging"]},
+pistol:{n:"Pistol squat to a chair",c:"Bodyweight",s:"Single-leg strength without weights.",st:["Stand in front of a chair on one leg, the other leg held forward.","Reach your arms forward for balance.","Sit back slowly to the chair in 3 s.","Stand back up on one leg without rocking. Lower chair = harder."],fx:["Knee caving in","Dropping onto the chair"]},
+hollow:{n:"Hollow hold",c:"Bodyweight",s:"Core tension that protects your back.",st:["On your back, press your lower back into the floor.","Lift shoulders and legs a few inches, arms reaching past your head.","Hold and breathe."],fx:["Lower back arching"],alt:"Easier: bend your knees or bring your arms to your sides."},
+rowsprint:{n:"Row sprint",c:"Engine",s:"Short all-out bursts on the fluid rower: trains the explosive energy system.",st:["Set the tank to level 10–12 and match LEVEL on the console. Set the display to watts.","When the timer says go: hit every stroke as hard as possible. Legs drive first and hard, then the lean back, then the arms.","Rate will climb to about 30–36. Don't shorten the stroke.","When the timer says easy: keep rowing gently at a light paddle. Don't stop.","Note your peak watts. Beat it next week."],fx:["Pulling with arms before the legs finish","Stopping completely in the easy part","Short, choppy strokes"]},
+rowint:{n:"Row VO2 intervals",c:"Engine",s:"The best-proven way to raise VO2 max: 3–4 minute efforts at 90–95% of max heart rate, with easy rowing between.",st:["Tank level 8–10, LEVEL matched on the console, display on watts.","Hard interval: settle into the hardest pace you can hold for the whole interval. Rate about 26–30.","At the 2-minute mark of interval 1, note your watts. That's your target for every interval.","The last minute of each interval should be very hard: only a word or two possible, heart rate about 165–175.","Easy part between intervals: keep rowing lightly at about 18–20 strokes per minute. Don't stop and don't get off.","Next week, aim for 5–10 more watts at the same effort."],fx:["Sprinting the first minute","Stopping in the recovery","Fading badly (started too hard)"]},
+hksprint:{n:"High-knee sprint",c:"Engine",s:"No-equipment sprint.",st:["Run in place, driving your knees to hip height.","Pump your arms hard, stay on the balls of your feet, torso tall.","Fastest possible turnover for the whole interval.","Walk and breathe in the rest."],fx:["Leaning back","Slowing down halfway"]},
+fightsim:{n:"Fight simulation",c:"Engine",s:"Camp only. Each minute: 40 s hard, 10 s all-out, 3 sprawls. The timer calls every switch.",st:["0:00–0:40: combos and kicks at a hard pace, moving constantly (RPE 7–8).","0:40–0:50: all-out flurry of straight punches (RPE 10).","0:50–1:00: three sprawls, standing back into stance with hands up each time.","Repeat for the whole round. Rest: walk and breathe."],fx:["Saving energy for the bursts","Standing up from sprawls with hands down"]},
+burpee:{n:"Squat thrust",c:"Bodyweight",s:"Sprawl-style burpee.",st:["From stance, drop your hands to the floor.","Kick both feet back and drop your hips like a sprawl.","Snap your feet back under you.","Stand into your fighting stance, hands up."],fx:["Landing on the knees","Standing up with hands down"]},
+bounce:{n:"Basic bounce",c:"Rope",s:"The base rope step.",st:["Handles at hip height, a few inches out from your sides, elbows tucked.","Turn the rope with your wrists, not your shoulders.","Jump 1–2 in on the balls of your feet; heels never touch down, knees soft.","Look ahead, stay tall."],fx:["Jumping too high","Big arm circles","Double-bouncing between turns"]},
+skip:{n:"Boxer skip",c:"Rope",s:"Alternate-foot rope step. The one you'll use most.",st:["Start with a basic bounce.","Shift your weight onto one foot for 2 turns of the rope.","Switch to the other foot for 2 turns. It looks like a light jog in place.","Keep the lifted foot just off the floor. Stay relaxed."],fx:["Kicking the free foot high","Tensing the shoulders"]},
+ropehk:{n:"High knees and crossovers",c:"Rope",s:"Skill unlock at 3:00 unbroken.",st:["High knees: run in place with the rope, each knee to hip height, staying on the balls of your feet.","Crossovers: on one turn cross your arms in front at the elbows so the rope makes a loop you jump through; uncross on the next turn.","Mix 10 s of either into every minute of boxer skip.","Keep the rope speed steady; don't slow it down for the move."],fx:["Slowing the rope to fit the move","Crossing at the wrists instead of the elbows"]},
+du:{n:"Double-unders",c:"Rope",s:"Skill unlock at 5:00 unbroken. The rope passes under you twice per jump.",st:["Jump 4–6 in, body tall, toes pointed slightly down.","Give two fast wrist flicks per jump. Arms stay by your sides.","Learn in a pattern: single, single, single, double. Then single, double, single, double.","Then chain doubles. Relax your shoulders."],fx:["Piking or kicking the legs back","Muscling it with the arms"]},
+ghostrope:{n:"Ghost rope",c:"Rope",s:"Rope work with no rope.",st:["Same footwork as the rope: bounce, boxer skip, high knees.","Turn your wrists as if holding handles.","Keep the same rhythm you'd use with a rope.","Stay light on the balls of your feet."],fx:["Getting lazy with the height"]},
+stance:{n:"MMA stance",c:"Striking",s:"Lower and slightly more square than boxing, so you can defend takedowns.",st:["Feet slightly wider than shoulders, left foot forward (orthodox), right foot back and turned out about 45°.","Heels on two parallel tracks, not heel-to-toe on one line.","Weight about 50/50, knees bent, rear heel slightly raised.","Hands at your cheekbones, fists loose, elbows in front of your ribs.","Chin tucked; look at the target through your eyebrows.","Move with step-drags: the foot nearest the direction moves first, the other follows the same distance."],fx:["Feet on one line","Locked knees","Hands drifting down"]},
+combos:{n:"Combos",c:"Striking",s:"The combinations used in technique and fight rounds.",st:["1-2: jab, cross.","1-2-3: jab, cross, lead hook.","2-3-2 body: cross, lead hook to the body, cross to the head.","1-2 + rear kick: jab, cross, rear roundhouse.","1-6-3-2: jab, rear uppercut, lead hook, cross."],fx:["Standing still between combos","Throwing without a stance reset"],alt:"Throw a combo, move with a step or pivot, throw again: one combo every 3–4 s."},
+roundhouse:{n:"Rear roundhouse kick",c:"Striking",s:"Shin, not foot. The Muay Thai signature kick.",st:["From stance, step your lead foot out at 45°, toes pointed out. This opens your hips.","Pivot on the ball of the lead foot until the heel points at the target. This pivot protects your knee.","Turn your rear hip over and swing the leg through in an arc, knee slightly bent, hitting with the lower shin.","Swing the rear arm down and back for balance; keep the lead hand at your face.","Let the leg return along the same path and land back in stance."],fx:["Hitting with the foot","No pivot (strains the knee)","Dropping both hands","Leaning way back"]},
+teep:{n:"Lead teep",c:"Striking",s:"Push kick for distance.",st:["From stance, lift the lead knee up toward your chest.","Drive the ball of your foot straight into the target at belly height, pushing your hips forward.","Pull the knee back to your chest.","Set the foot down back in stance, hands up the whole time."],fx:["Slapping with the toes","Falling forward after the kick"]},
+headkick:{n:"Head-kick drills",c:"Striking",s:"Skill unlock at shoulder-height kicks.",st:["Hand on a wall for balance.","Slowly chamber and extend a roundhouse to head height. Hold 2 s at full extension.","Return in slow motion. 5 per side.","Then throw 5 controlled head kicks per side at 50% (on the bag when it's installed).","Keep the support heel turned toward the target."],fx:["Leaning way back to get height","Forcing range when the hips aren't warm"]},
+switchkick:{n:"Switch kick",c:"Striking",s:"Skill unlock. A fast lead-leg roundhouse.",st:["From stance, do a small, quick hop that switches your feet, lead leg going back.","As that foot lands, the other leg (your original lead) kicks immediately.","Turn the hip over and hit with the shin.","Return to your original stance, hands up."],fx:["A big telegraphed hop"]},
+bandpunch:{n:"Band-resisted punches",c:"Striking",s:"Boxing bands make the end of each punch harder, which trains snap.",st:["Anchor the bands behind you at shoulder height (around a post or rack), or wear the boxing-band harness.","Step forward into stance until you feel tension at full punch extension.","Throw fast straight punches, 1-2-1-2, snapping each one back to your face.","Speed and form first. When the snap goes, the interval is over."],fx:["Bands so heavy you push instead of punch","Dropping the non-punching hand"]},
+shadow:{n:"Shadowboxing",c:"Striking",s:"Striking with no bag. Picture one opponent at a set distance.",st:["Start in stance and move first: a couple of step-drags.","Throw crisp combos at an imagined opponent's chin and body.","After every combo, move: step out, pivot, or slip.","Exhale on every strike and bring every hand back to your face.","Feeling awkward? Use just the jab and cross for a whole round, or follow a video (Tony Jeffries or Muay Thai Guy)."],fx:["Standing still","Locking elbows hard on air"]},
+sprawl:{n:"Sprawl",c:"Striking",s:"Takedown defense and the best conditioning move in MMA.",st:["From stance, drop both hands to the floor just in front of your feet.","Shoot both legs back and wide, wider than a push-up.","Drop your hips hard to the floor, chest up, toes on the floor.","Snap your feet back under you and stand into stance, hands up."],fx:["Landing on your knees","Standing up with hands down"]},
+trxrow:{n:"TRX row",c:"Bodyweight",s:"Pulling strength at home.",st:["Hold the handles, palms facing each other, and lean back with straight arms.","Body straight from heels to head, about 45° to start.","Pull your chest to your hands, elbows close to your sides, squeezing your shoulder blades.","Lower slowly. Walk your feet forward (closer to vertical under the anchor) to make it harder."],fx:["Hips sagging","Shrugging"]},
+trxsquat:{n:"TRX single-leg squat",c:"Bodyweight",s:"Assisted pistol squat.",st:["Face the anchor holding the handles, arms long.","Stand on one leg, the other leg held forward.","Sit back and down as deep as you can control, in 3 s.","Stand up using as little arm help as possible. All reps one leg, then switch."],fx:["Knee caving in","Pulling hard with the arms"]},
+trxfall:{n:"TRX fallout",c:"Bodyweight",s:"Core strength like an ab wheel.",st:["Face away from the anchor holding the handles, arms straight in front at chest height.","Lean forward, letting your arms rise overhead, body rigid like a plank.","Pull back up with straight arms using your abs.","Feet farther back makes it harder."],fx:["Lower back arching","Bending the elbows"]},
+m9090:{n:"90/90 hip switches",c:"Mobility",s:"Hip rotation in both directions: needed to turn the hip over on kicks.",st:["Sit with both knees bent at 90°: one leg in front of you, the other out to the side.","Sit tall, hands lightly behind you or off the floor.","Rotate both knees over to the other side without using your hands.","Pause and sit tall in each position."],fx:["Leaning way back on the hands"]},
+hipflex:{n:"Half-kneeling hip flexor stretch",c:"Mobility",s:"Tight hip flexors block kick extension.",st:["Kneel on one knee on a pad, other foot forward.","Squeeze the glute of the kneeling side and tuck your pelvis under.","Shift forward slightly until you feel the front of that hip stretch.","Hold and breathe. Reach the arm on the kneeling side overhead for more."],fx:["Arching the lower back"]},
+cossack:{n:"Cossack squat",c:"Mobility",s:"Adductor length and strength for wide stances and high kicks.",st:["Very wide stance, toes slightly out.","Shift your weight to one side and sit down into that leg; the other leg straightens, toes pointing up.","Go as low as you can with a flat back. Hold a doorframe or TRX for support if needed.","Push back up and switch sides."],fx:["Heel of the bent leg lifting"]},
+frog:{n:"Frog stretch",c:"Mobility",s:"Opens the inner hips.",st:["On forearms and knees, knees wide, ankles in line with knees, feet turned out.","Rock your hips back slowly, then forward, 10 times.","Then hold the deepest comfortable position, breathing out to sink."],fx:["Forcing range"]},
+legswing:{n:"Leg swings",c:"Mobility",s:"Dynamic hip range: moving through range at speed, like a kick.",st:["Hold a wall. Swing one leg forward and back, starting small and getting gradually higher.","Then face the wall and swing that leg side to side across your body.","Stay tall, support knee soft.","Switch legs."],fx:["Arching the back to get height"]},
+hydrant:{n:"Fire hydrant hold",c:"Mobility",s:"Strength at the end of hip range: the position of a roundhouse chamber.",st:["On hands and knees.","Lift one bent knee out to the side as high as possible.","Hold 2 s at the top without leaning away.","Lower slowly. All reps, then switch."],fx:["Shifting your weight off the lifting side"]},
+ankle:{n:"Wall ankle rocks",c:"Mobility",s:"Ankle range for pivots and landings.",st:["Stand facing a wall, one foot a few inches from it.","Drive that knee forward over the toes toward the wall, heel staying down.","Rock in and out. Move the foot back as it gets easier."],fx:["Heel lifting"]},
+horse:{n:"Horse stance",c:"Mobility",s:"Hip and leg endurance in a wide stance.",st:["Feet very wide, toes slightly out.","Sit down until thighs are near parallel, back straight.","Knees push out over the toes.","Hold and breathe."],fx:["Knees caving in","Leaning forward"]},
+chamber:{n:"Kick chamber hold",c:"Mobility",s:"Builds strength to lift the kicking leg high.",st:["Hold a wall with one hand.","Lift the outside knee into a roundhouse chamber: knee up and out to the side, foot tucked toward your butt.","Turn the support foot out.","Hold 3 s at the highest point, lower slowly."],fx:["Leaning away from the leg"]},
+sideraise:{n:"Side-lying leg raise",c:"Mobility",s:"End-range abductor strength for high kicks.",st:["Lie on your side, bottom knee bent for balance.","Top leg straight, toes pointing forward (not up).","Lift the top leg as high as possible.","Lower slowly over 2 s."],fx:["Rolling backward"]},
+latlunge:{n:"Lateral lunge with rotation",c:"Mobility",s:"Adductor length plus trunk rotation.",st:["Step wide to one side and sit into that hip; the other leg stays straight.","Rotate your chest toward the bent knee, reaching your far arm across.","Push back to the middle.","Alternate sides."],fx:["Bent knee caving in"]},
+kickhold:{n:"Active roundhouse hold",c:"Mobility",s:"Holds the kick at target height under your own strength.",st:["Hand on a wall.","Extend a slow roundhouse to your target height.","Hold 3 s, retract slowly.","Raise the target as you progress. Also your Active kick hold test."],fx:["Bending the support knee to cheat"]},
+pnf:{n:"PNF contract-relax",c:"Mobility",s:"Skill unlock. Contract-relax stretching goes deeper than static holds.",st:["Ease into a stretch (side split, half split or adductor stretch).","Push the stretched muscle into the floor or your hand at about 50% effort for 5 s.","Relax and breathe out, sinking deeper for 10 s.","Repeat 3–4 times."],fx:["Pushing at 100%","Bouncing"]},
+pancake:{n:"Pancake",c:"Mobility",s:"Seated straddle: hamstrings and adductors together.",st:["Sit with legs wide and straight, toes up.","Hinge forward from the hips with a flat back, hands walking forward.","Good-mornings: rock in and out 10 times.","Then hold your deepest flat-back position."],fx:["Rounding the back to fake depth"]},
+splitslide:{n:"Side split slide",c:"Mobility",s:"The direct route to head-height kicks.",st:["Stand wide, hands on the floor or yoga blocks.","Slide the feet apart slowly, toes up or forward.","Stop at a strong stretch, breathe, hold.","Never bounce."],fx:["Knees bending and rolling in"]},
+halfsplit:{n:"Half split",c:"Mobility",s:"Hamstring length for teeps and front kicks.",st:["Kneel on one knee, the other leg straight in front, heel down, toes up.","Hips back over the rear knee, back flat.","Hinge forward until the hamstring stretches.","Hold and breathe."],fx:["Rounding the back"]},
+pigeon:{n:"Pigeon",c:"Mobility",s:"Deep glute and hip rotation stretch.",st:["Front shin across your body on the floor, rear leg long behind you.","Hips square to the floor.","Lower your chest over the front shin.","Breathe out into it."],fx:["Front knee pain (bring the shin in toward you)"]},
+couch:{n:"Couch stretch",c:"Mobility",s:"Hip flexors and quads.",st:["Kneel with one shin up a couch or wall behind you.","Other foot forward on the floor.","Squeeze the back-leg glute and stay tall.","Hold and breathe."],fx:["Arching the lower back"]}
+};
+const CATS=["All","Prep","Mobility","Plyo","Strength","Engine","Rope","Striking","Bodyweight"];
+
+/* ---------- ranks, records, skills ---------- */
+const RANKS=["E","D","C","B","A","S"],RT=["Unawakened","Hunter","Fighter","Vanguard","Elite","Apex"];
+const KL=["Thigh","Body (ribs)","Chest","Shoulder","Head","Head, both legs + switch kick"],HL=["Thigh","Body (ribs)","Chest","Shoulder","Head"];
+const REC=[
+{id:"bw",n:"Bodyweight",u:"lb",dir:0,how:"Morning, before eating. Needed for the strength-to-bodyweight standards."},
+{id:"row",n:"2,000 m row",u:"m:ss",dir:-1,time:1,how:"Same tank level every test (8–10 suggested), LEVEL matched on the console. 10 min easy warm-up. Even pace, empty the tank in the last 500 m. Enter as 8:42. This machine reads differently from a Concept2, so judge progress against your own first test."},
+{id:"hrr",n:"Heart-rate recovery",u:"bpm drop",dir:1,how:"After 5 × 3:00 hard rounds with 1:00 rest: heart rate at the last bell minus heart rate 60 s later, standing. Needs a heart-rate monitor."},
+{id:"sprawl",n:"Sprawls in 2:00",u:"reps",dir:1,how:"Full sprawls, hips to the floor, back to stance each rep."},
+{id:"broad",n:"Standing broad jump",u:"in",dir:1,how:"Toes at a line, stick the landing. Measure to the rear heel. Best of 3."},
+{id:"box",n:"Box jump height",u:"in",dir:1,how:"Highest box you land on standing tall, not in a deep squat."},
+{id:"dl",n:"Deadlift, 3RM",u:"lb",dir:1,how:"Heaviest clean set of 3 on the bar you train with. Work up in 4–5 sets, 3 min rest. Straight-bar standards are 10% lower, since a trap bar lets you lift more. Switching bars? Retest and use Fix."},
+{id:"bench",n:"Bench press, 3RM",u:"lb",dir:1,how:"Heaviest clean set of 3 with safeties or a spotter."},
+{id:"pu",n:"Strict pull-ups",u:"reps",dir:1,how:"Dead hang to chin over bar, no kipping."},
+{id:"kick",n:"Thrown kick height",u:"level",dir:1,opts:KL,how:"Highest roundhouse you land with the shin, balanced, pivoting, hands up. Both legs."},
+{id:"hold",n:"Active kick hold",u:"level",dir:1,opts:HL,how:"Hand on a wall: slowly extend a roundhouse and hold 2 s at full extension. Highest height held cleanly, both legs. This is usable kicking range."},
+{id:"rope",n:"Unbroken jump rope",u:"min",dir:1,how:"Any step, steady pace, no stopping. Unlocks rope skills; not a rank test."},
+{id:"du",n:"Unbroken double-unders",u:"reps",dir:1,how:"Max consecutive doubles. Unlocks rope skills; not a rank test."},
+{id:"split",n:"Side split floor gap",u:"in",dir:-1,how:"Warm, slide into a side split. Measure crotch to floor. Unlocks the PNF protocol; not a rank test."},
+{id:"rhr",n:"Resting heart rate",u:"bpm",dir:-1,how:"On waking, 60 s count, average of 3 mornings. Your recovery gauge."}
+];
+const TR={row:[570,540,510,480,460,445],hrr:[15,20,25,30,35,40],sprawl:[20,28,35,42,48,52],broad:[66,74,82,88,94,100],dl:[1,1.25,1.5,1.75,2,2],bench:[.6,.75,.9,1,1.15,1.25],pu:[1,4,8,12,15,18],kick:[1,2,3,4,4,5],hold:[0,1,2,2,3,4]};
+const MINCORE=[14,18,18,24,24,28],REL={dl:1,bench:1};
+const rv=k=>{const v=S.rec[k];return v==null?null:v};
+const rel=k=>(S.rec[k]&&S.rec.bw)?S.rec[k]/S.rec.bw:0;
+const dlN=x=>Math.round(x*(S.tbar?1:.9)*100)/100;
+const SK=[
+{id:"rope2",c:"Rope",n:"High knees and crossovers",req:"Unbroken rope 3:00",ok:()=>(rv("rope")||0)>=3,p:()=>(rv("rope")||0)/3,fx:"Wednesday rope rounds add high knees and crossovers."},
+{id:"du",c:"Rope",n:"Double-unders",req:"Unbroken rope 5:00",ok:()=>(rv("rope")||0)>=5,p:()=>(rv("rope")||0)/5,fx:"Wednesday adds 5 min of double-under practice."},
+{id:"dusprint",c:"Rope",n:"Double-under sprints",req:"20 unbroken double-unders",ok:()=>(rv("du")||0)>=20,p:()=>(rv("du")||0)/20,fx:"Saturday adds a double-under sprint finisher."},
+{id:"drop",c:"Plyo",n:"Depth drop",get req(){return "Broad jump 74 in + deadlift "+dlN(1.25)+" × BW"},ok:()=>(rv("broad")||0)>=74&&rel("dl")>=dlN(1.25),p:()=>(c01((rv("broad")||0)/74)+c01(rel("dl")/dlN(1.25)))/2,fx:"Tuesday adds depth drops before box jumps."},
+{id:"depth",c:"Plyo",n:"Depth jump",get req(){return "Broad jump 84 in + deadlift "+dlN(1.5)+" × BW"},ok:()=>(rv("broad")||0)>=84&&rel("dl")>=dlN(1.5),p:()=>(c01((rv("broad")||0)/84)+c01(rel("dl")/dlN(1.5)))/2,fx:"Tuesday plyos become depth jumps, the shock method."},
+{id:"sl",c:"Plyo",n:"Single-leg box jump",req:"Box jump 30 in + broad jump 82 in",ok:()=>(rv("box")||0)>=30&&(rv("broad")||0)>=82,p:()=>(c01((rv("box")||0)/30)+c01((rv("broad")||0)/82))/2,fx:"Tuesday adds single-leg box jumps."},
+{id:"contrast",c:"Strength",n:"Contrast pairs",get req(){return "Deadlift "+dlN(1.5)+" × BW"},ok:()=>rel("dl")>=dlN(1.5),p:()=>rel("dl")/dlN(1.5),fx:"Tuesday deadlift sets pair with max box jumps."},
+{id:"clap",c:"Strength",n:"Clap push-up",req:"Bench 0.75 × BW",ok:()=>rel("bench")>=.75,p:()=>rel("bench")/.75,fx:"Thursday's explosive push-up becomes the clap push-up."},
+{id:"wpull",c:"Strength",n:"Weighted pull-ups",req:"8 strict pull-ups",ok:()=>(rv("pu")||0)>=8,p:()=>(rv("pu")||0)/8,fx:"Thursday pull-ups become weighted, 4 × 5."},
+{id:"switch",c:"Kicks",n:"Switch kick",req:"Chest-height thrown kick",ok:()=>(rv("kick")||0)>=2,p:()=>(rv("kick")||0)/2,fx:"Technique and fight rounds add switch kicks."},
+{id:"headkick",c:"Kicks",n:"Head-kick drills",req:"Shoulder-height thrown kick",ok:()=>(rv("kick")||0)>=3,p:()=>(rv("kick")||0)/3,fx:"Daily Quest and kick technique add head-kick drills."},
+{id:"shin",c:"Kicks",n:"Shin conditioning",req:"Heavy bag installed + body-height kick",ok:()=>S.bag&&(rv("kick")||0)>=1,p:()=>((S.bag?1:0)+c01(rv("kick")||0))/2,fx:"Wednesday adds progressive bag kicks to harden the shins."},
+{id:"pnf",c:"Kicks",n:"Split protocol (PNF)",req:"Side split gap 14 in or less",ok:()=>rv("split")!=null&&rv("split")<=14,p:()=>rv("split")==null?0:c01((30-rv("split"))/16),fx:"Friday flexibility adds PNF contract-relax holds."},
+{id:"champ",c:"Engine",n:"Championship rounds",req:"2k row 8:30 or faster",ok:()=>rv("row")!=null&&rv("row")<=510,p:()=>rv("row")==null?0:c01((660-rv("row"))/150),fx:"Saturday rounds become 5 minutes, title-fight length."}
+];
+const has=id=>{const s=SK.find(x=>x.id==id);return !!s&&s.ok()};
+
+/* ---------- workout builder ---------- */
+const B=(t,rx,rpe,ex,tm,n,o)=>Object.assign({t,rx,rpe,ex,tm,n:n||""},o||{});
+const SET=(t,n,reps,rpe,ex,rest,note)=>B(t,`${n} × ${reps}`,rpe,ex,null,note,{sl:Array.from({length:n},(_,i)=>"Set "+(i+1)),rs:rest});
+const iv=(n,w,r,l,rl)=>({k:"int",n,w,r,l,rl});
+const fs=s=>s<60?s+" s":mmss(s);
+const cont=(w,l)=>({k:"cont",w,l});
+const seq=ph=>({k:"seq",ph});
+const Rl=n=>Array.from({length:n},(_,i)=>"Round "+(i+1));
+const WUG=B("Gym warm-up","6 min · 6 moves","3–5",["wug"],seq([["Row, easy, building",120],["Band pull-aparts × 15",30],["Band lateral walks × 10 each way",45],["Leg swings, front-back and side-side",60],["Pogo hops × 10, twice",30],["World's greatest stretch × 3 per side",45]]));
+const WUH=B("Home warm-up","8 min · 5 moves","3–5",["wuh"],seq([["Easy rope",180],["Joint circles",90],["World's greatest stretch × 3 per side",60],["Inchworms × 5",60],["Shadowbox, build to 70%",120]]));
+const WUT=B("Travel warm-up","8 min · no equipment","3–5",["wut"],seq([["Ghost rope",180],["Joint circles",90],["World's greatest stretch × 3 per side",60],["Inchworms × 5",60],["Shadowbox, build to 70%",120]]));
+const CD=B("Cool-down","5 min","2",["cooldown"],seq([["Walk and breathe: 4 in, 6 out",60],["Couch stretch, left",45],["Couch stretch, right",45],["Figure-4, left",45],["Figure-4, right",45],["Child's pose",45],["Chest and wrist stretches",60]]));
+function flexList(){const L=[["Pancake good-mornings × 10",60],["Pancake hold",90],["Side split slide, hands on blocks",120],["Half split, left",60],["Half split, right",60],["Pigeon, left",75],["Pigeon, right",75],["Couch stretch, left",60],["Couch stretch, right",60],["Frog hold",90],["Horse stance",60]];if(has("pnf"))L.splice(3,0,["PNF side split: push 5 s, relax and sink 10 s, × 4",120],["PNF half split, left",60],["PNF half split, right",60]);return L.map(x=>[x[0],x[1],"work"])}
+function dqList(){const r=S.rank,t=r<2?0:r<4?1:2;
+  const L=[["90/90 hip switches × 8 per side",75,"m9090"],["Hip flexor stretch, left",45,"hipflex"],["Hip flexor stretch, right",45,"hipflex"],["Cossack squat × 6 per side",75,"cossack"],["Frog rock-backs × 10, then hold",75,"frog"],["Leg swings, front-back × 15 each leg",60,"legswing"],["Leg swings, side-side × 15 each leg",60,"legswing"],["Fire hydrant + 2 s hold × 8 per side",75,"hydrant"],["Wall ankle rocks × 10 per side",45,"ankle"],["Horse stance hold",t?45:30,"horse"]];
+  if(t>=1)L.splice(8,0,["Kick chamber hold, 3 s × 5 per side",75,"chamber"],["Side-lying leg raise × 10 per side",75,"sideraise"]);
+  if(t>=2){L.splice(4,0,["Lateral lunge with rotation × 6 per side",60,"latlunge"]);L.push(["Active roundhouse hold at target height × 5 per side",90,"kickhold"],["PNF adductors: push 5 s, relax and sink, × 3",90,"pnf"])}
+  if(has("headkick"))L.push(["Slow head-kick extension and hold × 5 per side",90,"headkick"]);
+  return L}
+const PEN=[["Cossack squat × 10 per side",90,"work"],["Horse stance",45,"burst"],["Rest",15,"rest"],["Horse stance",45,"burst"],["Couch stretch, left",60,"work"],["Couch stretch, right",60,"work"],["Leg swings × 20 each direction, each leg",120,"work"]];
+const FOC=["Jab, footwork and range: step-drag in every direction, double jabs, pivot off after combos","Kicks and checks: roundhouse to body and legs, teep, check a kick after every combo","Counters and level changes: slip into the cross, catch-and-return the teep, fake a level change into strikes"];
+
+const BW=()=>S.rec.bw||140;
+const r5=x=>Math.max(5,Math.round(x/5)*5);
+const est1=k=>k=="dl"?(S.rec.dl?S.rec.dl/.93:BW()*(S.tbar?1.45:1.3)):(S.rec.bench?S.rec.bench/.93:BW()*.85);
+const PCT=[.72,.75,.80,.84,.86,.89];
+const prog=w=>Math.min(6,(w-1)-Math.floor((w-1)/4));
+function mainLoad(k,r,w){const inc=k=="dl"?(r<3?10:5):5;let x=est1(k)*PCT[r]+inc*prog(w);if(w%4==0)x*=.9;return r5(x)}
+function ramp(x){const o=["empty bar × 8"];[[.5,5],[.7,3],[.85,1]].forEach(([f,n])=>{const v=r5(x*f);if(v>45&&v<x)o.push(v+" lb × "+n)});return o.join(", ")}
+const srcTxt=k=>S.rec[k]?"Based on your logged 3RM.":"Estimated from your bodyweight. Log a 3RM in the Gate tab for exact numbers.";
+const bwTxt=()=>S.rec.bw?"":" (based on a 140 lb default; log your bodyweight in the Gate tab to recalculate)";
+function plan(r,w){
+  const dl=w%4==0,camp=S.camp,bag=S.bag,bob=S.bob,pk=a=>a[r],sN=n=>dl?Math.max(2,Math.round(n*.6)):n,sL=n=>camp?Math.max(2,sN(n)-1):sN(n),o={},p=prog(w);
+  const kicks=[].concat(has("switch")?["switchkick"]:[],has("headkick")?["headkick"]:[]),foc=FOC[(w-1)%3];
+  const RL={walk:"Rest: walk around, shake out, breathe",paddle:"Easy paddle: keep rowing gently",easyrow:"Easy row: keep rowing light, about 18–20 strokes per minute",bounce:"Easy: light bounce or walk"};
+  const fl=flexList(),flm=Math.round(fl.reduce((a,x)=>a+x[1],0)/60),flx=["pancake","splitslide","halfsplit","pigeon","couch","frog"].concat(has("pnf")?["pnf"]:[]);
+  const flb=B("Kick flexibility session",`${flm} min · long holds`,"3–5",flx,seq(fl),has("pnf")?"PNF unlocked: contract-relax goes deeper than static holds.":"Breathe out into each stretch. Never bounce. PNF unlocks at a 14 in split gap.");
+  const dbH=r==0&&w<=2?null:r5(BW()*[.10,.12,.15,.18,.21,.24][r])+5*Math.floor(p/2);
+  const farm=r5(BW()*[.35,.4,.45,.5,.55,.6][r])+5*Math.floor(p/2);
+  const lmP=[10,10,25,25,35,45][r],beP=[10,10,25,25,35,45][r],pinch=["two 10 lb","two 10 lb","two 10 lb","three 10 lb","two 25 lb","two 25 lb"][r];
+  const box=S.rec.box?Math.max(12,S.rec.box-4):[16,18,20,22,24,24][r];
+  /* MON low */
+  const tr=pk([3,4,4,5,5,6]),trn=dl?Math.max(2,tr-1):tr;
+  const tgt=a=>a?0:bag?2:bob?1:0,BCUE=["jab and 1-2 to the chin, double jab, then step off at an angle","body kicks to the ribs at 50–60%, a light teep to the belly, punches to set up each kick","1-2 to the chin then a hook to the liver, 2-3-2 head-body-head, slip then return a cross to the chin"];
+  const tech=a=>{const m=tgt(a);if(!m)return B("Shadowbox technique rounds",`${trn} × 3:00 / 1:00 rest`,"5–6",["techround","shadow","stance","roundhouse","teep"].concat(kicks),Object.assign(iv(trn,180,60,"Technique round",RL.walk),{co:"shadow"}),"This week's focus: "+foc+"."+(!a?" Use light boxing-band tension on alternate rounds.":""));
+    const ns=Math.min(trn-1,r>=3?2:1),nm=m==1?"BOB":"bag",ph=[];
+    for(let i=0;i<trn;i++){ph.push([i<ns?`Shadowbox round ${i+1}: footwork, angles, defense`:`${m==1?"BOB":"Bag"} round ${i+1}: ${m==1?"hit the targets":"technique"}, 50–70% power`,180,"work",i<ns?"shadow":"target"]);if(i<trn-1)ph.push([RL.walk,60,"rest"])}
+    return B(`Shadowbox + ${nm} technique rounds`,`${trn} × 3:00 / 1:00 rest`,"5–6",["techround","shadow",m==1?"bob":"combos","stance","roundhouse","teep"].concat(kicks),seq(ph),"This week's focus: "+foc+".",{flow:[`${ns>1?"Rounds 1–2":"Round 1"}: shadowbox. Move constantly with step-drags, pivots and slips, throwing the focus strikes at light power.`,`Rounds ${ns+1}–${trn}: on the ${nm}`+(m==1?`. Target cues this week: ${BCUE[(w-1)%3]}. Kicks stay at 50–60%; it rocks under hard kicks.`:", same focus, 50–70% power."),"1:00 rest between rounds: walk, shake out, breathe."]})};
+  const zm=pk([20,25,30,30,35,40])-(dl?5:0),zs=a=>Array.from({length:Math.round(zm/5)},(_,i)=>[a[i%3],300,"work",/Shadow/.test(a[i%3])?"easy":null]);
+  const arm=a=>B("Armor: shins, wrists, groin, neck",`${sN(2)} rounds`,"6",["tibraise",a?"fingerplank":"wristcurl","copen","neckiso"],null,"Low effort, high value. Nothing here should feel hard.",{sl:Rl(sN(2)),rs:45,ld:a?"":`Wrist curls: ${r<3?10:15} lb dumbbells`,flow:["Tibialis raise × 20 (back against a wall)",a?"Fingertip plank 20 s":"Dumbbell wrist curls × 15 palms up, then × 15 palms down",`Copenhagen plank on a couch ${pk([15,20,25,30,35,40])} s left side, then right side`,"Neck isometrics 10 s each direction: forehead, back of head, left, right","Rest 45 s. That's one round."]});
+  o.Mon={n:"Technique + Aerobic Base",loc:"Home",lvl:"Low",b:[WUH,tech(0),B("Zone 2 mixed",`${zm} min non-stop`,"4 · 65–75% max HR",["bounce","shadow","trxrow"],seq(zs(["Rope, easy","Shadowbox, easy","TRX flow: slow rows and squats"])),"Nose-breathing pace, talk in full sentences. The timer switches tools every 5 minutes; switching spares your calves and Achilles."),arm(0),CD],alt:[WUT,tech(1),B("Zone 2 mixed",`${zm} min non-stop`,"4 · 65–75% max HR",["ghostrope","shadow"],seq(zs(["Ghost rope, easy","Shadowbox, easy","Slow bodyweight flow: squats, lunges, push-ups"])),"Nose-breathing pace."),arm(1),CD]};
+  /* TUE high */
+  const tb=[WUG],ta=[WUT],pn=sN(pk([3,4,4,5,5,5]));
+  const pj=has("depth")?["Depth jump","depthjump",`${r>=4?18:12} in box to step off from. Keep it there; a higher box slows your rebound.`,"step off, land and rebound straight up as high as you can, reset"]:has("drop")?["Depth drop","depthdrop",`${r>=4?18:12} in box to step off from.`,"step off, land and freeze 2 s, step back up"]:["Box jump","boxjump",`${box} in box. Move up 2 in once every rep lands softly and quietly.`,"one max-height jump at a time, step down, reset"];
+  const pr=r>=1?(has("sl")?["Single-leg box jump × 3 per side (low box)","slbox"]:["Lateral bound × 3 per side, stick each landing 2 s","latbound"]):null;
+  tb.push(B(pr?"Jump pair":pj[0],pr?`${pn} rounds`:`${pn} × 3`,"Max effort",[pj[1]].concat(pr?[pr[1]]:[]),null,"Every rep is a max effort with full intent. This shouldn't feel tiring; that's correct for power work.",{sl:pr?Rl(pn):Array.from({length:pn},(_,i)=>"Set "+(i+1)),rs:45,wk:pr?45:20,ld:pj[2],flow:pr?[`${pj[0]} × 3: ${pj[3]}`,pr[0],`Rest 45 s. That's one round. Repeat for ${pn} rounds.`]:[`${pj[0]} × 3: ${pj[3]}`,"Rest 45 s, then the next set."]}));
+  const d=[[3,"5","7"],[4,"5","7–8"],[4,"4","8"],[4,"3","8"],[5,"3","8–9"],[5,"2","8–9"]][r],dlw=mainLoad("dl",r,w);
+  tb.push(SET(S.tbar?"Trap-bar deadlift":"Deadlift",sL(d[0]),d[1],d[2],[S.tbar?"trapdl":"deadlift"].concat(has("contrast")?["contrast"]:[]),120,(has("contrast")?"Contrast unlocked: 60 s after each set, do 3 max box jumps, then finish your rest.":"Rest 2 min between sets. Every rep fast off the floor; reset your breath each rep.")+(S.tbar?"":" Back rounding at the bottom? Pull from plates stacked 2–4 in high.")));
+  Object.assign(tb[tb.length-1],{ld:`${dlw} lb working weight${dl?" (deload: 10% lighter)":""}. ${srcTxt("dl")} Last rep should leave about ${d[2]=="7"?"3":"2"} in the tank; if it's easier, add 10 lb next week. If it's harder, repeat the weight.`,wu:ramp(dlw)});
+  const sq=pk(["8 per side","8 per side","8 per side","6 per side","6 per side","5 per side"]),sqn=sL(3);
+  tb.push(B("Split squat + Pallof press",`${sqn} rounds`,"7–8",["rfess","pallof"],null,"Two exercises, done back to back.",{sl:Rl(sqn),rs:60,wk:120,ld:`Split squat: ${dbH?dbH+" lb dumbbell in each hand"+bwTxt():"bodyweight only this week, then dumbbells"}. Pallof: light-to-medium band.`,flow:[`Rear-foot elevated split squat, left leg forward × ${sq.split(" ")[0]}`,`Same, right leg forward × ${sq.split(" ")[0]}`,"Pallof press × 10 facing one way, turn around, × 10 facing the other way",`Rest 60 s. That's one round. Repeat for ${sqn} rounds.`]}));
+  const rs=[[6,15,45],[6,15,45],[8,10,45],[8,10,45],[8,10,40],[8,10,40]][r],rn=dl?Math.ceil(rs[0]/2):rs[0],rr0=camp?Math.max(20,rs[2]-20):rs[2];
+  tb.push(B(camp?"Repeat row sprints":"Row sprints",`${rn} × ${rs[1]} s all-out / ${rr0} s easy paddle`,"10",["rowsprint"],iv(rn,rs[1],rr0,"Sprint: every stroke max",RL.paddle),(camp?"Camp: shorter rest, so you learn to repeat explosive efforts while tired.":"Near-full rest keeps every sprint truly explosive.")+" Cool down later with your Daily Quest.",{ld:"Tank level 10–12, console LEVEL matched, display on watts. Write down your best watts."}));
+  ta.push(B(r>=1?"Jump pair":"Broad jump",r>=1?`${pn} rounds`:`${pn} × 3`,"Max effort",r>=1?["broadjump","latbound"]:["broadjump"],null,"Stick every landing.",{sl:Rl(pn),rs:45,wk:45,flow:r>=1?["Broad jump × 3, stick each landing","Lateral bound × 3 per side",`Rest 45 s. Repeat for ${pn} rounds.`]:["Broad jump × 3, stick each landing","Rest 45 s."]}));
+  ta.push(SET("Single-leg RDL, 3 s down",sN(3),"10 per side","7",["slrdl"],45),SET("Split squat, rear foot on a chair, 3 s down",sN(3),"12–15 per side","8",["rfess"],60),B("Copenhagen plank + dead bug",`${sN(3)} rounds`,"7",["copen","deadbug"],null,"",{sl:Rl(sN(3)),rs:45,wk:90,flow:[`Copenhagen plank on a couch ${pk([15,20,25,30,35,40])} s left, then right`,"Dead bug × 10 per side","Rest 45 s."]}),B("High-knee sprints",`${rn} × ${rs[1]} s all-out / ${rr0} s walk`,"10",["hksprint"],iv(rn,rs[1],rr0,"Sprint","Walk")));
+  o.Tue={n:"Power + Lower Strength",loc:"Gym",lvl:"High",b:tb,alt:ta};
+  /* WED low */
+  const wb=[WUH],wa=[WUT];
+  if(has("du"))wb.push(B("Double-under practice","5 min: 3 singles, 1 double, repeat","5",["du"],cont(300,"Double-under practice"),"Rest whenever you miss. Quality over count."));
+  const rr=[[6,60,30],[4,120,30],[3,180,60],[3,180,60],[3,240,60],[3,240,60]][r],rn2=dl?Math.max(2,rr[0]-1):rr[0];
+  wb.push(B("Rope skill rounds",`${rn2} × ${mmss(rr[1])} / ${rr[2]} s rest`,"5",has("rope2")?["skip","ropehk"]:["bounce","skip"],iv(rn2,rr[1],rr[2],"Rope round","Rest: walk, breathe"),has("rope2")?"Boxer skip, with 10 s of high knees or crossovers every minute.":"Basic bounce and boxer skip. Missed a turn? Restart right away."));
+  wa.push(B("Ghost rope rounds",`${rn2} × ${mmss(rr[1])} / ${rr[2]} s rest`,"5",["ghostrope"],iv(rn2,rr[1],rr[2],"Ghost rope","Rest: walk, breathe")));
+  const ks=sN(3),slowF=t=>B(t?"Slow-motion kicks to the BOB":"Slow-motion kick technique",`${ks} rounds`,"4",["roundhouse","teep","chamber"].concat(t?["bob"]:[],kicks),null,"Slow kicks build the balance and end-range strength fast kicks need."+(t?" The BOB gives you a real height target.":""),{sl:Rl(ks),rs:30,wk:90,flow:[t?"Roundhouse × 8 left leg: slow chamber, hold 3 s, extend slowly and touch your shin to the BOB's ribs (its shoulder or head as your range grows), hold 2 s, return. Hand on a wall if needed":"Roundhouse × 8 left leg: slow chamber, hold 3 s, extend slowly, return. Hand on a wall if needed","Same × 8 right leg",t?"Teep × 8 each leg, slowly touching the ball of your foot to the BOB's belly":"Teep × 8 each leg, slow and balanced","Rest 30 s. That's one round."]}),slow=slowF(0);
+  wb.push(bag?B("Kick technique on the bag",`${ks} rounds`,"5",["roundhouse","teep"].concat(kicks),null,"Perfect pivots, hands home after every kick.",{sl:Rl(ks),rs:30,wk:90,flow:["Rear roundhouse × 10 at 50–60% power","Switch stance (or kick with the lead leg): roundhouse × 10 other side","Teep × 10 each leg","Rest 30 s. That's one round."]}):bob?slowF(1):slow);wa.push(slow);
+  if(has("shin")){const sk=20+5*Math.min(8,Math.max(0,w-1));wb.push(B("Shin conditioning",`2 × ${sk} kicks per leg at 50–70%`,"5",["shin"],null,"Add about 5 kicks per leg each week. Sharp pain on one spot of bone: stop kicking that leg.",{sl:["Set 1","Set 2"],rs:60}))}
+  wb.push(B("TRX armor",`${sN(3)} rounds`,"6–7",["trxrow","trxsquat","trxfall"],null,"Three exercises back to back.",{sl:Rl(sN(3)),rs:60,wk:150,ld:"TRX rows: start with your body at about 45°; walk your feet forward to make it harder.",flow:["TRX row × 10","TRX single-leg squat × 6 left, × 6 right","TRX fallout × 8","Rest 60 s. That's one round."]}),flb);
+  wa.push(B("Bodyweight armor",`${sN(3)} rounds`,"6–7",["pushup","pistol","hollow"],null,"",{sl:Rl(sN(3)),rs:60,wk:150,flow:["Push-ups × 12","Pistol squat to a chair × 6 left, × 6 right","Hollow hold 30 s","Rest 60 s."]}),flb);
+  o.Wed={n:"Skill, Armor + Flexibility",loc:"Home",lvl:"Low",b:wb,alt:wa};
+  /* THU high */
+  const tu=[WUG],tua=[WUT],pw=sN(pk([3,3,4,4,4,4])),cl=has("clap"),pushN=cl?"Clap push-up × 5":r==0?"Explosive push-up × 5, hands on a bench":"Explosive push-up × 5, hands leave the floor";
+  const jl=S.tbar?r5(est1("dl")*.25):r5(est1("dl")*.35);
+  tu.push(B("Power triset",`${pw} rounds`,"Max intent",[S.tbar?"tbjump":"jumpshrug",cl?"clap":"expush","lmpunch"],null,"Three explosive moves back to back. They shouldn't burn; they should be fast.",{sl:Rl(pw),rs:60,wk:75,ld:`${S.tbar?"Trap-bar jump":"Jump shrug"}: ${jl} lb (feet must leave the floor; add 10 lb if it feels like nothing). Landmine: ${lmP} lb plate on the sleeve.`,flow:[`${S.tbar?"Trap-bar jump":"Hang jump shrug"} × 3`,pushN,"Landmine rotational punch × 5 right side, then switch stance, × 5 left side",`Rest 60 s. That's one round. Repeat for ${pw} rounds.`]}));
+  const bs=[[3,"5","7"],[4,"5","7–8"],[4,"4","8"],[4,"3","8"],[5,"3","8–9"],[5,"2","8–9"]][r],wp=has("wpull"),bn=sL(bs[0]),bw=mainLoad("bench",r,w);
+  tu.push(B("Bench press + "+(wp?"weighted pull-up":"pull-up"),`${bn} rounds`,bs[2],["bench",wp?"wpullup":"pullup"],null,"Alternate the two so each lift still gets over 2 minutes of rest.",{sl:Rl(bn),rs:60,wk:110,ld:`Bench: ${bw} lb${dl?" (deload)":""}. ${srcTxt("bench")} Add 5 lb next week if the last rep had 2+ left.${wp?` Pull-up: +${5+5*Math.floor(p/2)} lb.`:" Pull-ups: band-assist if you can't hit the reps."}`,wu:ramp(bw),flow:["Do the bench warm-up sets first",`Bench press × ${bs[1]}`,"Rest about 60 s",`${wp?"Weighted pull-up × 5":"Pull-up × "+pk(["3–5","4–6","5–8","6–8","8","8"])}`,"Rest about 60 s. That's one round."]}));
+  const v=[[3,180],[3,180],[4,180],[3,240],[3,240],[3,240]][r],vn=dl?2:v[0];
+  tu.push(B("Row VO2 intervals",`${vn} × ${mmss(v[1])} hard / 2:00 easy row`,"8–9 · 90–95% max HR",["rowint"],iv(vn,v[1],120,"Row hard: hold your target watts",RL.easyrow),"Never stop rowing in the easy parts. Cool down later with your Daily Quest.",{ld:"Tank level 8–10, console LEVEL matched, display on watts. Note your watts at 2:00 of the first interval and hold it on every interval."}));
+  const vo2a=[];for(let i=0;i<vn;i++){for(let j=0;j<v[1]/30;j++)vo2a.push([(j%2?"Squat thrusts":"Shadowbox flurries")+` · interval ${i+1} of ${vn}`,30,"work"]);if(i<vn-1)vo2a.push(["Easy walk, keep moving",120,"rest"])}
+  tua.push(B("Power triset",`${pw} rounds`,"Max intent",["squatjump","expush","shadow"],null,"",{sl:Rl(pw),rs:60,wk:60,flow:["Squat jump × 3","Explosive push-up × 5","Shadow speed punches 10 s","Rest 60 s."]}),B("Pike push-up + table row",`${sN(3)} rounds`,"8",["pikepush","invrow"],null,"",{sl:Rl(sN(3)),rs:60,wk:75,flow:["Pike push-up × 8–10","Table row × 8–12","Rest 60 s."]}),B("Shadowbox + squat-thrust intervals",`${vn} × ${mmss(v[1])} hard / 2:00 easy`,"8–9",["shadow","burpee"],seq(vo2a),"",{flow:["Inside each hard interval: 30 s shadowbox flurries, then 30 s squat thrusts, alternating","Then 2:00 easy walking","Repeat for every interval"]}));
+  o.Thu={n:"Upper Power + VO2 Engine",loc:"Gym",lvl:"High",b:tu,alt:tua};
+  /* FRI low */
+  const fz=pk([20,25,25,30,30,30])-(dl?5:0),fzs=Array.from({length:fz/5},(_,i)=>[i%3==2?"Shadowbox, easy":"Ghost rope, easy",300,"work",i%3==2?"easy":null]);
+  const nr=pk([3,4,5,5,6,6]),th=pk([20,25,30,30,35,40]);
+  o.Fri={n:"Aerobic Engine + Armor",loc:"Gym",lvl:"Low",b:[B("Zone 2 row",`${fz} min steady`,"4 · 65–75% max HR",["zrow"],cont(fz*60,"Zone 2 row: nose-breathing pace"),"The first 5 minutes are your warm-up. If you can't breathe through your nose, slow down.",{ld:"Tank level 6–8 (not 13), console LEVEL matched, 20–24 strokes per minute, heart rate about 120–140."}),B("Armor circuit",`${sN(3)} rounds`,"6–7",["nordic","backext","neck","platepinch","farmer"],null,"Five exercises back to back, then rest.",{sl:Rl(sN(3)),rs:60,wk:200,ld:`Back extension: ${beP} lb plate. Plate pinch: ${pinch} plates. Farmer carry: ${farm} lb dumbbell in each hand${bwTxt()}. Neck: lightest band.`,flow:[`Nordic curl × ${nr} (lower as slowly as you can)`,"Weighted back extension × 8–12",`Neck 4-way band × 12 each direction`,`Plate pinch ${th} s left hand, then ${th} s right hand`,"Farmer carry 40 m (20 m out and back)","Rest 60 s. That's one round."]})],
+    alt:[B("Zone 2 mixed",`${fz} min non-stop`,"4 · 65–75% max HR",["ghostrope","shadow"],seq(fzs),"Nose-breathing pace."),B("Armor circuit, bodyweight",`${sN(3)} rounds`,"6–7",["nordic","floorext","neckiso","fingerplank","tibraise"],null,"",{sl:Rl(sN(3)),rs:60,wk:150,flow:[`Nordic curl with feet under a couch × ${nr}`,"Floor back extension × 12","Neck isometrics 10 s each direction","Fingertip plank 20 s","Tibialis raise × 20","Rest 60 s."]})]};
+  /* SAT high */
+  const L=has("champ")?300:180,n0=has("champ")?pk([3,3,4,4,5,5]):pk([3,4,5,5,6,6]),fn=dl?Math.max(2,n0-2):n0;
+  const bxs=S.style==1,lab=(a,ev)=>{const m=tgt(a);return !m?(bxs?"Shadowbox + bands: punch combos":"Shadowbox + bands: combos and kicks"):ev?"Shadowbox: constant movement, slips, pivots":m==1?(bxs?"BOB: punch combos, head and body":"BOB: combos, body kicks at 60–70%"):(bxs?"Bag: punch combos":"Bag: combos and kicks")};
+  const thr=(a,ev)=>Array.from({length:L/60},()=>[[lab(a,ev)+", steady hard",50,"work",ev?"fightmove":"fight"],["Burst: all-out straights",10,"burst",null,"Burst! Straights!"]]).flat();
+  const sim=(a,ev)=>Array.from({length:L/60},()=>[[lab(a,ev),40,"work",ev?"fightmove":"fight"],["Burst: all-out flurry",10,"burst",null,"Flurry!"],bxs?["Defense burst: slip, roll, return",10,"burst",null,"Slip, roll, return!"]:["3 sprawls, back to stance",10,"burst",null,"Three sprawls!"]]).flat();
+  const altN=` Odd rounds on the ${bag?"bag":"BOB"} for output and accuracy, even rounds shadowboxing for movement.`,champN=has("champ")?" Championship rounds unlocked: 5 minutes.":" 5-minute rounds unlock with an 8:30 2k row.";
+  const rounds=a=>camp?B("Fight simulation",`${fn} × ${mmss(L)} rounds · 1:00 rest`,"8–9",["fightsim","combos","sprawl"].concat(kicks),{k:"rnd",n:fn,ph:sim(a),ph2:tgt(a)?sim(a,1):null,r:60,rl:"Rest: walk and breathe"},"Camp only. This is round-three conditioning."+(tgt(a)?altN:"")+champN):B("Threshold fight rounds",`${fn} × ${mmss(L)} rounds · 1:00 rest`,"7 · bursts 10",["threshold","combos","sprawl"].concat(kicks),{k:"rnd",n:fn,ph:thr(a),ph2:tgt(a)?thr(a,1):null,r:60,rl:"Rest: walk and breathe"},"The hardest pace you could hold for a whole fight. Your last round should match your first."+(tgt(a)?altN:"")+champN);
+  const bpn=sN(4),sb=[WUH,B("Band-resisted punches",`${bpn} × 10 s max speed / 50 s rest`,"9",["bandpunch"],iv(bpn,10,50,"Band punches: max speed","Rest: shake out the arms"),"Speed work goes first, while you're fresh.",{ld:"Bands at enough tension to feel the end of each punch, not so much that you push."}),rounds(0)],sa=[WUT,B("Speed punches, shadow",`${bpn} × 10 s max speed / 50 s rest`,"9",["shadow"],iv(bpn,10,50,"Speed punches","Rest: shake out the arms")),rounds(1)];
+  if(r>=1){if(camp){sb.push(B("Band punch-outs","3 × 30 s / 30 s rest","9",["bandpunch"],iv(3,30,30,"Punch-outs","Rest: shake out the arms"),"Max output while exhausted."));sa.push(B("Shadow punch-outs","3 × 30 s / 30 s rest","9",["shadow"],iv(3,30,30,"Punch-outs","Rest: shake out the arms")))}else{const sg=B("Sprawl to get-up bursts","6 × 15 s / 45 s rest","9",["sprawl","burpee"],iv(6,15,45,"Sprawl, stand into stance, repeat","Rest: walk"),"As fast as your form allows.");sb.push(sg);sa.push(sg)}}
+  if(has("dusprint"))sb.push(B("Double-under sprints","6 × 20 s / 40 s","9",["du"],iv(6,20,40,"Double-unders",RL.bounce),"Count your doubles; beat last week."));
+  sb.push(CD);sa.push(CD);
+  o.Sat={n:camp?"Fight Simulation":"Fight Rounds",loc:"Home",lvl:"High",b:sb,alt:sa};
+  return o;
+}
+
+/* ---------- state ---------- */
+const LS="monster-protocol-v1",DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],CORE=["Mon","Tue","Wed","Thu","Fri","Sat"];
+const fresh=()=>({start:"",voice:2,vpace:1,style:0,bag:false,bob:false,tbar:false,camp:false,campStart:"",rank:0,ups:[],monster:false,travel:false,done:{},cl:{},dq:{},pen:{},rec:{},hist:[],upd:0});
+let S=fresh();
+function clean(d){const o=fresh();if(!d||typeof d!=="object")return o;const DK=/^\d{4}-\d\d-\d\d$/;
+  o.upd=Number(d.upd)||0;if(DK.test(d.start))o.start=d.start;o.rank=Math.min(5,Math.max(0,parseInt(d.rank,10)||0));o.monster=d.monster===true;o.travel=d.travel===true;o.bag=d.bag===true;o.bob=d.bob===true;o.voice=[0,1,2].includes(d.voice)?d.voice:2;o.vpace=[0,1,2].includes(d.vpace)?d.vpace:1;o.style=d.style===1?1:0;o.tbar=d.tbar===true;o.camp=d.camp===true;if(DK.test(d.campStart))o.campStart=d.campStart;
+  if(Array.isArray(d.ups))o.ups=d.ups.filter(x=>DK.test(x)).slice(0,6);
+  const KB=/^[0-5]-\d{1,2}-(Mon|Tue|Wed|Thu|Fri|Sat|Sun)-[gt]-\d{1,2}(\.\d{1,2})?$/,KC=/^[0-5]-\d{1,2}-(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/;
+  if(d.done&&typeof d.done==="object")for(const k in d.done)if(KB.test(k)&&d.done[k]===true)o.done[k]=true;
+  if(d.cl&&typeof d.cl==="object")for(const k in d.cl)if(KC.test(k)&&(d.cl[k]==="g"||d.cl[k]==="t"))o.cl[k]=d.cl[k];
+  for(const f of ["dq","pen"])if(d[f]&&typeof d[f]==="object")for(const k in d[f])if(DK.test(k)&&d[f][k]===true)o[f][k]=true;
+  if(d.rec&&typeof d.rec==="object")for(const x of REC){const v=Number(d.rec[x.id]);if(d.rec[x.id]!=null&&isFinite(v)&&v>=0)o.rec[x.id]=v}
+  if(Array.isArray(d.hist))o.hist=d.hist.filter(h=>h&&REC.some(x=>x.id===h.id)&&isFinite(Number(h.v))&&DK.test(h.d)).map(h=>({id:h.id,v:Number(h.v),d:h.d,pr:h.pr===true})).slice(-400);
+  return o}
+try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j)S=clean(j)}catch(e){}
+if(!S.start)S.start=today();
+
+/* ---------- derived ---------- */
+const sess=(w,d)=>plan(S.rank,w)[d];
+const ck=(w,d)=>`${S.rank}-${w}-${d}`;
+const coreAt=r=>Object.keys(S.cl).filter(k=>k.startsWith(r+"-")&&CORE.includes(k.split("-")[2])).length;
+function credited(){const c={};for(const k in S.dq)c[k]=1;for(const k in S.pen)c[addDays(k,-1)]=1;return c}
+function streaks(){const c=credited(),ks=Object.keys(c).sort();let best=0,run=0,prev=null;for(const k of ks){run=prev&&addDays(prev,1)===k?run+1:1;best=Math.max(best,run);prev=k}
+  let cur=0,t=today();let x=c[t]?t:addDays(t,-1);while(c[x]){cur++;x=addDays(x,-1)}return {best,cur}}
+const penaltyActive=()=>{const t=today(),y=addDays(t,-1);return S.start<=y&&!S.dq[y]&&!S.pen[t]};
+function perfectWeeks(){const g={};for(const k in S.cl){const p=k.split("-");if(CORE.includes(p[2])){const key=p[0]+"-"+p[1];g[key]=(g[key]||0)+1}}return Object.values(g).filter(n=>n>=6).length}
+function attrs(){const r=S.rec;return{
+  STR:Math.round(100*(c01(rel("dl")/dlN(2))+c01(rel("bench")/1.25)+c01((r.pu||0)/18))/3),
+  AGI:Math.round(100*(c01((r.broad||0)/100)+c01((r.box||0)/42))/2),
+  END:Math.round(100*((r.row?c01((660-r.row)/215):0)+c01((r.sprawl||0)/52)+c01((r.hrr||0)/40))/3),
+  FLX:Math.round(100*(c01((r.kick||0)/5)+c01((r.hold||0)/4))/2),
+  VIT:Math.round(100*c01(Object.keys(S.dq).length/120))}}
+const req=L=>60*L*(L-1);
+function stats(){let xp=0;for(const k in S.done)xp+=k.includes(".")?2:10;
+  for(const k in S.cl)xp+=60;
+  const pw=perfectWeeks();xp+=pw*150+Object.keys(S.dq).length*25+Object.keys(S.pen).length*10+S.hist.filter(h=>h.pr).length*40+S.ups.length*500+(S.monster?1000:0);
+  let lv=1;while(xp>=req(lv+1))lv++;const st=streaks();return {xp,lv,pw,best:st.best,cur:st.cur}}
+function trial(){const r=S.rank;return Object.keys(TR).filter(k=>TR[k][r]).map(k=>{const need=k=="dl"?dlN(TR[k][r]):TR[k][r],def=REC.find(x=>x.id==k);let have=REL[k]?(S.rec[k]&&S.rec.bw?S.rec[k]/S.rec.bw:null):rv(k);const ok=have!=null&&(def.dir>0?have>=need:have<=need);return {k,need,have,ok,def}})}
+function eligible(){if(S.monster)return false;const t=trial();return t.filter(x=>x.ok).length>=t.length-1&&coreAt(S.rank)>=MINCORE[S.rank]}
+const titleNow=()=>S.monster?"Monster":RT[S.rank];
+const MED=[
+["first","1","First blood","Clear your first session",()=>Object.keys(S.cl).length>0],
+["dq7","7","Discipline","7-day Daily Quest streak",()=>streaks().best>=7],
+["dq30","30","Iron discipline","30-day Daily Quest streak",()=>streaks().best>=30],
+["pen","!","Penalty survivor","Clear a penalty quest",()=>Object.keys(S.pen).length>0],
+["pw","W","Perfect week","All 6 sessions in one week",()=>perfectWeeks()>0],
+["rD","D","D-Rank","Pass the E-Rank gate",()=>S.rank>=1],["rC","C","C-Rank","Pass the D-Rank gate",()=>S.rank>=2],["rB","B","B-Rank","Pass the C-Rank gate",()=>S.rank>=3],["rA","A","A-Rank","Pass the B-Rank gate",()=>S.rank>=4],["rS","S","S-Rank","Pass the A-Rank gate",()=>S.rank>=5],
+["mon","M","Monster","Pass the S-Rank gate",()=>S.monster],
+["rope10","10","Ten unbroken","10:00 unbroken rope",()=>(rv("rope")||0)>=10],
+["du100","100","Centurion","100 unbroken double-unders",()=>(rv("du")||0)>=100],
+["sub8","8","Sub-8","2k row under 8:00",()=>rv("row")!=null&&rv("row")<480],
+["dbl","2x","Double bodyweight","Deadlift 3RM at 2 × BW (1.8 × on a straight bar)",()=>rel("dl")>=dlN(2)],
+["head","H","Head hunter","Clean head kick",()=>(rv("kick")||0)>=4],
+["trav","T","Road warrior","5 sessions in travel mode",()=>Object.values(S.cl).filter(v=>v=="t").length>=5],
+["all","★","Full arsenal","Unlock every skill",()=>SK.every(x=>x.ok())]];
+
+/* ---------- render ---------- */
+function hexE(t,on,c){const col=on?c:"#3a4f6a";return `<svg class="medal" viewBox="0 0 72 72" aria-hidden="true"><polygon points="36,3 65,19.5 65,52.5 36,69 7,52.5 7,19.5" fill="${on?"rgba(10,24,48,.95)":"rgba(10,20,36,.8)"}" stroke="${col}" stroke-width="2.5"/><polygon points="36,11 58,23.5 58,48.5 36,61 14,48.5 14,23.5" fill="none" stroke="${col}" stroke-width="1" opacity=".6" ${on?"":'stroke-dasharray="3 3"'}/><text x="36" y="${t.length>2?44:46}" text-anchor="middle" font-family="Chakra Petch,Inter,sans-serif" font-weight="700" font-size="${t.length>2?18:t.length>1?22:28}" fill="${on?"#fff":"#5d7390"}">${t}</text></svg>`}
+const playI=`<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>`;
+let W=1,D="Mon",view="train",cat="All";
+function pickCurrent(){W=16;for(let w=1;w<=16;w++){if(!CORE.every(d=>S.cl[ck(w,d)])){W=w;break}}const g=new Date().getDay();D=DAYS[(g+6)%7]}
+function renderHead(st){
+  const lo=req(st.lv),hi=req(st.lv+1),pct=(st.xp-lo)/(hi-lo)*100,a=attrs();
+  $("stTitle").textContent=(S.monster?"Monster":RANKS[S.rank]+"-Rank")+" · "+titleNow();
+  $("status").innerHTML=`<div class="lvrow">${hexE(S.monster?"M":RANKS[S.rank],true,S.monster?"#a88bff":"#36c6ff")}<div><div class="lv">Level ${st.lv}</div><div class="ttl2">Title: ${titleNow()}</div></div></div><div class="xpl"><span>XP ${st.xp}</span><span>${hi-st.xp} to level ${st.lv+1}</span></div><div class="bar"><i style="width:${Math.max(3,pct)}%"></i></div><div class="attrs">${Object.entries(a).map(([k,v])=>`<div><small>${k}</small><b>${v}</b><div class="bar"><i style="width:${Math.max(2,v)}%"></i></div></div>`).join("")}</div><p class="statnote">Stats are your records against S-rank standards (100). Log records in the Gate tab.</p>`;
+  $("travel").setAttribute("aria-pressed",S.travel);$("travel").textContent="Travel mode: "+(S.travel?"on":"off");$("bag").setAttribute("aria-pressed",S.bag||S.bob);$("bag").textContent="Bag: "+(S.bag?"heavy bag installed":S.bob?"BOB only":"none");$("tbar").setAttribute("aria-pressed",S.tbar);$("tbar").textContent="Trap bar: "+(S.tbar?"available":"none");
+  /* daily quest + penalty */
+  const t=today(),done=!!S.dq[t],L=dqList(),mins=Math.round(L.reduce((x,y)=>x+y[1],0)/60),ids=[...new Set(L.map(x=>x[2]))];
+  let h="";
+  if(penaltyActive())h+=`<section class="win pen" aria-label="Penalty quest"><div class="wt"><span>Penalty quest</span><span>Streak at risk</span></div><div class="dqb"><h3>The penalty zone</h3><p>Yesterday's Daily Quest was missed. Clear this extra mobility today, on top of today's Daily Quest, to save your streak. About 7 minutes. Training stays open.</p><div class="chips">${["cossack","horse","couch","legswing"].map(e=>`<button class="chip" data-ex="${e}">${EX[e].n}</button>`).join("")}</div><div class="dqacts"><button class="btn" data-tq="pen">${playI}Start timer</button><button class="btn redb" id="penDone">Clear penalty</button></div></div></section>`;
+  h+=`<section class="win ${done?"dqdone":""}" aria-label="Daily quest"><div class="wt"><span>Daily quest</span><span>Streak ${st.cur} day${st.cur==1?"":"s"} · best ${st.best}</span></div><div class="dqb"><h3>Open the Hips</h3><p>${done?"Completed today. +25 XP.":`Every day, about ${mins} min. Hip and leg mobility for Muay Thai kicks. Miss it and tomorrow brings a penalty quest to save your streak.`}</p><div class="chips">${ids.map(e=>`<button class="chip ${e=="headkick"?"new":""}" data-ex="${e}">${EX[e].n}</button>`).join("")}</div><div class="dqacts"><button class="btn" data-tq="dq">${playI}Start timer</button>${done?`<button class="btn ghost" id="dqUndo">Undo</button>`:`<button class="btn pri" id="dqDone">Complete daily quest</button>`}</div></div></section>`;
+  $("dqrow").innerHTML=h;
+  /* ladder + weeks */
+  $("mapSub").textContent=(S.monster?"Monster":RANKS[S.rank]+"-Rank")+" · week "+W;
+  $("ladder").innerHTML=RANKS.map((r,i)=>{const s=i<S.rank||S.monster?"clr":i==S.rank?"cur":"lock";return `<div class="rk ${s}">${hexE(r,s!="lock",s=="cur"?"#36c6ff":"#a88bff")}<span>${r}-Rank</span><small>${RT[i]}</small></div>`}).join("")+`<div class="rk ${S.monster?"cur":"lock"}">${hexE("M",S.monster,"#ff3d63")}<span>Monster</span><small>Final gate</small></div>`;
+  $("weeks").innerHTML=Array.from({length:12},(_,i)=>{const w=i+1;return `<button class="wk ${w==W?"sel":""}" data-w="${w}" aria-label="Week ${w}"><span class="wn ${w%4==0?"dl":""}">${w}</span><span class="dots">${CORE.map(d=>`<i class="${S.cl[ck(w,d)]?"on":""}"></i>`).join("")}</span></button>`}).join("");
+  const sc=SK.filter(s=>s.ok()).length;$("skCount").innerHTML=`<b>${sc}/${SK.length}</b>`;
+}
+const rpeTag=r=>`<span class="rpe">RPE ${r}</span>`;
+function setsOf(b){if(b.sl)return b.sl;const t=b.tm;if(!t)return [];if(t.k=="int"&&t.n>1)return Array.from({length:t.n},(_,i)=>(t.l||"Set")+" "+(i+1));if(t.k=="rnd")return Rl(t.n);return []}
+function restOf(b){if(b.rs)return b.rs;const t=b.tm;if(!t)return 0;if(t.k=="int"||t.k=="rnd")return t.r||0;return 0}
+function dur(tm){return phases(tm).reduce((a,p)=>a+p.s,0)}
+function autoFlow(b){if(b.flow)return b.flow;const t=b.tm;if(!t)return null;
+  if(t.k=="int")return [`${t.l}: ${fs(t.w)}`].concat(t.r?[`${t.rl||"Rest"}: ${fs(t.r)}`]:[],[`Repeat ${t.n} times. The timer calls every switch.`]);
+  if(t.k=="rnd"){const o=[];let s=0;for(const p of t.ph){if(s>=60)break;o.push(`${mmss(s)}–${mmss(s+p[1])}: ${p[0]}`);s+=p[1]}o.push(`Every minute repeats this pattern for the whole round. Between rounds, ${fs(t.r)}: ${(t.rl||"Rest").replace(/^Rest: /,"")}.`);if(t.ph2)o.push("Even-numbered rounds: the same pattern, shadowboxing with constant movement, slips and pivots.");return o}
+  if(t.k=="seq"&&t.ph.length<=12)return t.ph.map(p=>`${p[0]} (${fs(p[1])})`);
+  return null}
+function extra(b){const fl=autoFlow(b);
+  return (b.ld?`<p class="ld"><b>Load:</b> ${b.ld}</p>`:"")+(b.wu?`<p class="ld"><b>Warm-up sets:</b> ${b.wu}, then your working sets.</p>`:"")+(fl?`<ol class="flow">${fl.map(x=>`<li>${x}</li>`).join("")}</ol>`:"")+
+  (b.ex.length?`<details class="howto"><summary>How to do ${b.ex.length>1?"each move":"it"}: step by step</summary>${b.ex.map(e=>{const x=EX[e];return `<h5>${x.n}</h5><ol>${x.st.map(s=>`<li>${s}</li>`).join("")}</ol>${x.fx?`<p class="fx"><b>Watch for:</b> ${x.fx.join("; ")}.</p>`:""}${x.alt?`<p class="fx">${x.alt}</p>`:""}`}).join("")}</details>`:"")}
+function renderTrain(){
+  const dlw=W%4==0;
+  $("wTitle").innerHTML=`${S.monster?"Monster":RANKS[S.rank]+"-Rank"} · Week ${W}${dlw?'<span class="tag">Deload + test week</span>':""}`;
+  $("wSub").textContent=(dlw?"About 40% less volume. Test records this week while you're fresh. ":"")+(S.camp?"Fight camp: Saturday becomes fight simulation, lifting drops a set, sprints get shorter rest.":"Base phase: aerobic base, explosive power and threshold rounds.")+` ${coreAt(S.rank)} sessions cleared at this rank.`;
+  const cw=S.camp&&S.campStart?Math.floor((new Date(today())-new Date(S.campStart))/6048e5)+1:0;
+  $("modes").innerHTML=`<button class="btn tog" id="camp" aria-pressed="${S.camp}">Fight camp: ${S.camp?"on":"off"}</button><span class="mute" style="align-self:center">${S.camp?(cw>8?`Camp week ${cw}: past 8 weeks. Switch back to base.`:`Camp week ${cw} of 8. Turn on 6–8 weeks before a fight or test event.`):"Turn on 6–8 weeks before a fight or test event."}</span>`;
+  $("prevW").disabled=W==1;$("nextW").disabled=W==16;
+  const p=plan(S.rank,W);
+  $("days").innerHTML=DAYS.map(d=>{const x=p[d];return `<button class="day ${d==D?"sel":""} ${S.cl[ck(W,d)]?"done":""} ${x?"":"off"}" data-d="${d}"><b>${d}</b><span>${x?x.n:"Rest"}</span>${x?`<em>${x.lvl} · ${S.travel?"Anywhere":x.loc}</em>`:""}</button>`}).join("");
+  const x=p[D];
+  if(!x){$("sess").innerHTML=`<div class="rest-card"><h3>Rest day</h3><p>Recover. The Daily Quest still counts today.</p></div>`;return}
+    const m=S.travel?"t":"g",list=S.travel?x.alt:x.b,base=ck(W,D);
+  const c=list.filter((_,i)=>S.done[`${base}-${m}-${i}`]).length,t=list.length;
+  const mins=Math.round(list.reduce((a,b)=>a+(b.tm?dur(b.tm):b.sl?b.sl.length*((b.wk||40)+(b.rs||60)):300),0)/60);
+  const R=19,Lc=2*Math.PI*R,cleared=S.cl[base];
+  $("sess").innerHTML=`<div class="sh"><div><h3>${D}: ${x.n}</h3><p>${x.lvl} day · ${S.travel?"No equipment":x.loc} · about ${mins} min · Reward <b>+${t*10+60} XP</b>${cleared?" · Cleared"+(cleared=="t"?" (travel)":""):""}</p></div><div class="prog"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="${R}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="23" cy="23" r="${R}" fill="none" stroke="var(--cy)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${Lc}" stroke-dashoffset="${Lc*(1-c/t)}" transform="rotate(-90 23 23)"/></svg>${c}/${t} done</div></div>`+
+  (S.travel?`<div class="mode">Travel mode: the no-equipment version. It counts as a full clear.</div>`:"")+
+  list.map((b,i)=>{const k=`${base}-${m}-${i}`,on=!!S.done[k],sl=setsOf(b);return `<div class="blk ${on?"done":""}"><button class="chk" data-k="${k}" aria-pressed="${on}" aria-label="Mark ${b.t} done"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#04070f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div><div class="bt">${b.t}${rpeTag(b.rpe)}${sl.length?`<span class="setc">${sl.filter((_,j)=>on||S.done[k+"."+j]).length}/${sl.length}</span>`:""}</div><div class="rx">${b.rx}</div>${b.n?`<p class="bn">${b.n}</p>`:""}${extra(b)}<div class="chips">${b.ex.map(e=>`<button class="chip" data-ex="${e}">${EX[e].n}</button>`).join("")}</div>${sl.length?`<div class="sets">${sl.map((l,j)=>{const dd=on||!!S.done[k+"."+j];return `<button class="set ${dd?"on":""}" data-s="${k}.${j}" aria-pressed="${dd}">${l}</button>`}).join("")}</div>`:""}</div>${b.tm?`<button class="go" data-t="${i}">${playI}Start timer</button>`:""}</div>`}).join("")+
+  `<div class="sf">${c<t?`<button class="btn pri" id="allDone">Clear quest</button>`:""}<button class="btn" id="restOpen">Rest timer</button>${c?`<button class="btn ghost" id="reset">Reset</button>`:""}</div>`+
+  `<details class="altd"${S.travel?"":""}><summary>${S.travel?"Full-equipment version":"No-equipment version (travel or time off)"}</summary><ol>${(S.travel?x.b:x.alt).map(b=>`<li><b>${b.t}</b> · ${b.rx}</li>`).join("")}</ol><p class="bn">Switch with the Travel mode button at the top.</p></details>`;
+}
+function fmt(id,v){if(v==null)return "—";const d=REC.find(x=>x.id==id);if(d.time)return mmss(v);if(d.opts)return d.opts[v]||"—";return (Math.round(v*100)/100)+" "+d.u}
+function stdTxt(k,need){if(REL[k])return `${need} × BW`+(S.rec.bw?` (${Math.round(need*S.rec.bw)} lb)`:"");if(k=="row")return mmss(need)+" or faster";const df=REC.find(x=>x.id==k);if(df.opts)return df.opts[need]+" or higher";if(k=="hrr")return need+" bpm drop or more";return need+" "+REC.find(x=>x.id==k).u}
+function renderGate(){
+  const t=trial(),pass=t.filter(x=>x.ok).length,core=coreAt(S.rank),mc=MINCORE[S.rank],el=eligible();
+  const nxt=S.rank<5?RANKS[S.rank+1]+"-Rank":"the Monster title";
+  if(S.monster){$("gate").innerHTML=`<h3>Monster</h3><p class="mute">Every gate cleared. Hold the S-rank standards, retest every 8 weeks, and keep raising your records: stats keep climbing toward 100.</p>`;}
+  else $("gate").innerHTML=`<h3>${RANKS[S.rank]}-Rank trial → ${nxt}</h3><p class="mute">Pass ${t.length-1} of ${t.length} tests and clear ${mc} sessions at this rank.${S.rec.bw?"":" Log your bodyweight first: strength standards are relative to it."}</p>
+  <table class="stack"><thead><tr><th>Test</th><th>Standard</th><th class="r">Your best</th><th class="r">Status</th></tr></thead><tbody>${t.map(x=>`<tr><td>${x.def.n}</td><td>${stdTxt(x.k,x.need)}</td><td class="r">${x.have==null?"—":REL[x.k]?(Math.round(x.have*100)/100)+" × BW":fmt(x.k,x.have)}</td><td class="r ${x.ok?"pass":"fail"}">${x.ok?"Passed":"Not yet"}</td></tr>`).join("")}</tbody></table>
+  <div class="gbar"><div class="xpl"><span>Tests passed ${pass}/${t.length}</span><span>Sessions ${Math.min(core,mc)}/${mc}</span></div><div class="bar"><i style="width:${Math.max(3,100*Math.min(1,(Math.min(pass,t.length-1)/(t.length-1)+Math.min(core,mc)/mc)/2))}%"></i></div></div>
+  <div class="dqacts"><button class="btn ${el?"vi":""}" id="rankUp" ${el?"":"disabled"}>${el?"Enter the gate: become "+(S.rank<5?RANKS[S.rank+1]+"-Rank":"Monster"):"Gate sealed"}</button></div>`;
+  $("recs").innerHTML=REC.map(r=>{const v=S.rec[r.id],last=[...S.hist].reverse().find(h=>h.id==r.id);
+    const input=r.opts?`<select id="in-${r.id}" aria-label="${r.n}">${r.opts.map((l,i)=>`<option value="${i}">${l}</option>`).join("")}</select>`:`<input id="in-${r.id}" ${r.time?'type="text" inputmode="numeric" placeholder="m:ss"':`type="number" inputmode="decimal" step="any" placeholder="${r.u}"`} aria-label="${r.n}">`;
+    return `<div class="win rc"><b>${r.n}</b><p>${r.how}</p><div class="best">${fmt(r.id,v)}<small>${r.id=="bw"?"current":"best"}${last?" · logged "+last.d:""}</small></div><div class="rin">${input}<button class="btn pri" data-sv="${r.id}">Log</button>${r.id!="bw"?`<button class="btn ghost" data-fx="${r.id}">Fix</button>`:""}</div></div>`}).join("");
+}
+function renderSkills(){$("skg").innerHTML=SK.map(s=>{const on=s.ok(),p=c01(s.p());return `<div class="win sk ${on?"on":"lock"}"><small>${s.c}</small><b>${s.n}</b><p>${s.fx}</p><div class="st">${on?"Unlocked":"Locked · "+s.req}</div>${on?"":`<div class="bar"><i style="width:${Math.max(3,p*100)}%"></i></div>`}</div>`}).join("")}
+function renderEx(){const q=$("q").value.trim().toLowerCase();
+  $("filt").innerHTML=CATS.map(c=>`<button data-c="${c}" aria-pressed="${c==cat}">${c}</button>`).join("");
+  const list=Object.entries(EX).filter(([,e])=>(cat=="All"||e.c==cat)&&(!q||(e.n+" "+e.s+" "+e.st.join(" ")).toLowerCase().includes(q)));
+  $("exg").innerHTML=list.length?list.map(([id,e])=>`<button class="exc" data-ex="${id}"><small>${e.c}</small><b>${e.n}</b><span>${e.s}</span></button>`).join(""):`<p class="mute">Nothing matches. Try another word.</p>`}
+function renderMedals(){$("medals").innerHTML=MED.map(m=>{const on=m[4]();return `<div class="win md ${on?"":"lock"}">${hexE(m[1],on,"#a88bff")}<b>${m[2]}</b><span>${on?"Unlocked":m[3]}</span></div>`}).join("")}
+function renderAll(){const st=stats();renderHead(st);renderTrain();renderGate();renderSkills();renderEx();renderMedals()}
+function openEx(id){const e=EX[id];if(!e)return;$("sp").innerHTML=`<button class="x" id="shX" aria-label="Close">&times;</button><small>${e.c}</small><h3 id="shT">${e.n}</h3><p class="sum">${e.s}</p><h4>How to do it</h4><ol>${e.st.map(x=>`<li><span>${x}</span></li>`).join("")}</ol>${e.fx?`<h4>Watch for</h4><ul>${e.fx.map(x=>`<li>${x}</li>`).join("")}</ul>`:""}${e.alt?`<div class="alt">${e.alt}</div>`:""}`;$("sheet").hidden=false;$("shX").focus()}
+function setView(v){view=v;document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v==v));["train","gate","skills","codex","sys"].forEach(x=>$("v-"+x).hidden=x!=v);try{if(location.hash!=="#"+v)history.replaceState(null,"","#"+v)}catch(e){}}
+
+/* ---------- toasts + commit ---------- */
+const TQ=[];let tBusy=false;
+function toast(m,big){TQ.push([m,big]);if(!tBusy)nextToast()}
+function nextToast(){const x=TQ.shift();const t=$("toast");if(!x){tBusy=false;return}tBusy=true;t.textContent=x[0];t.className="toast show"+(x[1]?" big":"");setTimeout(()=>{t.className="toast";setTimeout(nextToast,320)},x[1]?2400:1300)}
+const snap=()=>({st:stats(),sk:SK.filter(s=>s.ok()).map(s=>s.id),md:MED.filter(m=>m[4]()).map(m=>m[0]),el:eligible()});
+function save(){S.upd=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}push()}
+function commit(b){save();const a=snap(),g=a.st.xp-b.st.xp;
+  if(a.st.lv>b.st.lv)toast("Level up! Level "+a.st.lv,true);else if(g>0)toast("+"+g+" XP");
+  a.sk.filter(x=>!b.sk.includes(x)).forEach(id=>toast("Skill unlocked: "+SK.find(s=>s.id==id).n,true));
+  if(a.el&&!b.el)toast("The gate has opened. Enter it from the Gate tab.",true);
+  a.md.filter(x=>!b.md.includes(x)).forEach(id=>toast("Achievement: "+MED.find(m=>m[0]==id)[2],true));
+  renderAll()}
+function fixCl(){const x=sess(W,D);if(!x)return;const base=ck(W,D),m=S.travel?"t":"g",list=S.travel?x.alt:x.b;const all=list.every((_,i)=>S.done[`${base}-${m}-${i}`]);if(all){if(!S.cl[base])S.cl[base]=m}else if(S.cl[base]==m)delete S.cl[base]}
+function blockOf(k){const p=k.split("-");if(+p[0]!==S.rank)return null;const x=plan(S.rank,+p[1])[p[2]];if(!x)return null;return (p[3]=="t"?x.alt:x.b)[+p[4]]}
+function setBlock(k,on){const b=blockOf(k);if(on)S.done[k]=true;else delete S.done[k];if(b)setsOf(b).forEach((_,j)=>{if(on)S.done[k+"."+j]=true;else delete S.done[k+"."+j]})}
+function toggle(k){const b=snap();setBlock(k,!S.done[k]);fixCl();commit(b)}
+function toggleSet(sk){initAudio();const bk=sk.split(".")[0],blk=blockOf(bk);if(!blk)return;const sl=setsOf(blk),b=snap();
+  if(S.done[bk]){sl.forEach((_,x)=>S.done[bk+"."+x]=true);delete S.done[bk]}
+  const now=!S.done[sk];if(now)S.done[sk]=true;else delete S.done[sk];
+  const all=sl.every((_,x)=>S.done[bk+"."+x]);if(all)S.done[bk]=true;else delete S.done[bk];
+  fixCl();commit(b);
+  if(now&&!all){const r=restOf(blk),nx=sl.findIndex((_,x)=>!S.done[bk+"."+x]);if(r>0)startRest(r,nx>=0?`Next: ${sl[nx]} of ${blk.t}`:"")}else if(all)stopRest()}
+function parseRec(r,raw){raw=String(raw).trim();if(raw==="")return null;if(r.time){const m=raw.match(/^(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/);if(m)return +m[1]*60+ +m[2];const n=Number(raw);return isFinite(n)&&n>0?n:null}const n=Number(raw);return isFinite(n)&&n>=0?n:null}
+function logRec(id,fix){const r=REC.find(x=>x.id==id),el=$("in-"+id);if(!r||!el)return;const v=parseRec(r,el.value);if(v==null){toast(r.time?"Enter a time like 8:42":"Enter a number");return}
+  const b=snap(),old=S.rec[id];
+  if(id=="bw"){S.rec.bw=v;S.hist.push({id,v,d:today(),pr:false})}
+  else if(fix){S.rec[id]=v;toast("Best corrected to "+fmt(id,v))}
+  else{const better=old==null||(r.dir>0?v>old:v<old);if(better){S.rec[id]=v;toast("New record: "+r.n+" "+fmt(id,v),true)}else toast("Logged. Best stays "+fmt(id,old));S.hist.push({id,v,d:today(),pr:better})}
+  S.hist=S.hist.slice(-400);commit(b)}
+
+/* ---------- rest timer ---------- */
+let RT2=null,AC=null,wl=null;
+function initAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}}
+function beep(f,d){try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.3,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function startRest(s,nx){initAudio();if(RT2)clearInterval(RT2.h);RT2={end:Date.now()+s*1000,tot:s*1000,last:99,done:false};$("rNext").textContent=nx||"";$("rLbl").textContent="Rest";$("rest").hidden=false;document.body.classList.add("resting");RT2.h=setInterval(drawRest,200);drawRest()}
+function drawRest(){if(!RT2)return;const left=Math.max(0,RT2.end-Date.now()),sec=Math.ceil(left/1000);$("rT").textContent=mmss(sec);$("rB").style.width=(100*(1-left/RT2.tot))+"%";if(sec!==RT2.last){if(sec<=3&&sec>0)beep(660,.12);RT2.last=sec}
+  if(left<=0&&!RT2.done){RT2.done=true;beep(880,.25);setTimeout(()=>beep(1180,.45),280);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}$("rLbl").textContent="Rest over: go";clearInterval(RT2.h);setTimeout(()=>{if(RT2&&RT2.done)stopRest()},4000)}}
+function stopRest(){if(RT2)clearInterval(RT2.h);RT2=null;$("rest").hidden=true;document.body.classList.remove("resting")}
+$("rMinus").onclick=()=>{if(RT2&&!RT2.done){RT2.end-=15000;RT2.tot=Math.max(1000,RT2.tot-15000);drawRest()}};
+$("rPlus").onclick=()=>{if(RT2){if(RT2.done){startRest(15,$("rNext").textContent);return}RT2.end+=15000;RT2.tot+=15000;drawRest()}};
+$("rSkip").onclick=stopRest;
+
+/* ---------- interval timer ---------- */
+function phases(tm){const o=[];if(!tm)return o;
+  if(tm.k=="int"){for(let i=0;i<tm.n;i++){o.push({l:`${tm.l} · ${i+1} of ${tm.n}`,s:tm.w,t:tm.w<=20?"burst":"work",co:tm.co||null});if(tm.r&&i<tm.n-1)o.push({l:tm.rl||"Rest",s:tm.r,t:"rest"})}}
+  else if(tm.k=="cont")o.push({l:tm.l,s:tm.w,t:"work"});
+  else if(tm.k=="seq")tm.ph.forEach(p=>o.push({l:p[0],s:p[1],t:p[2]||"work",co:p[3]||null,say:p[4]||null}));
+  else if(tm.k=="rnd"){for(let i=0;i<tm.n;i++){((i%2==1&&tm.ph2)?tm.ph2:tm.ph).forEach(p=>o.push({l:`${p[0]} · round ${i+1} of ${tm.n}`,s:p[1],t:p[2]||"work",co:p[3]||null,say:p[4]||null}));if(i<tm.n-1)o.push({l:tm.rl||"Rest",s:tm.r,t:"rest"})}}
+  return o}
+const CO={basic:["Jab","One two","Jab, jab, cross","Double jab","Jab to the body","One two three"],
+  mid:["One two three two","Two three two","One six three two","Jab, cross, hook to the body","Hook to the body, hook to the head","Uppercut, hook","One two, hook to the body"],
+  kick:["Right kick","Teep","One two, right kick","Jab, teep","Right kick to the body","Jab, cross, right kick"],
+  def:["Slip, cross","Roll, hook","Check","Pivot out","Step out","Block, one two","Duck, hook to the body","Catch the teep, right kick"],
+  mma:["Sprawl!","Level change, one two","Fake the shot, one two"],
+  foc:[["Jab","Double jab","Jab, step out","Jab, pivot","One two, angle off","Step in, jab","Step back, jab"],["Right kick","Teep","Check","One two, right kick","Check, right kick","Jab, teep","Teep, cross"],["Slip, cross","Catch the teep, right kick","Fake the shot, one two","Level change","Roll, hook","Block, two three two","Slip, slip, one two"]]};
+const BX={def:["Slip, cross","Roll, hook","Pivot out","Step out","Block, one two","Duck, hook to the body","Slip, slip, one two","Pull back, cross"],
+  foc:[CO.foc[0],["Jab to the body","Two to the body","Hook to the body","One two, hook to the body","Two three two","Body, head","Uppercut, hook"],["Slip, cross","Roll, hook","Block, two three two","Slip, slip, one two","Pull back, cross","Parry, one two","Step back, counter cross"]]};
+const GAP={shadow:[6,4.5,3.5],target:[6,4.5,3.5],fight:[4,3.2,2.5],fightmove:[4,3.2,2.5],easy:[9,7,5]};
+function pool(k){const r=S.rank,f=(W-1)%3,o=[],add=(a,n)=>{for(let i=0;i<n;i++)o.push(...a)},bx=S.style==1;
+  const sk=bx?[]:[].concat(has("switch")?["Switch kick","One two, switch kick"]:[],has("headkick")?["One two, high kick"]:[]),gen=CO.basic.concat(r>=1?CO.mid:[],bx?[]:CO.kick,sk);
+  const D=bx?BX.def:CO.def,F=bx?BX.foc[f]:CO.foc[f],M=bx?[]:CO.mma;
+  if(k=="shadow"){add(F,2);add(gen,1);add(D,1)}else if(k=="target"){add(F,2);add(gen,1)}
+  else if(k=="fight"){add(gen,2);add(D,1);add(M,1)}else if(k=="fightmove"){add(gen,1);add(D,2);add(M,1)}else{add(CO.basic,1);add(D,1)}
+  return o}
+let TTS=null,busyTil=0;
+function webSpeak(t){try{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.rate=1.15;u.lang="en-US";speechSynthesis.speak(u);busyTil=performance.now()+2500}catch(e){}}
+function speak(t){if(S.voice!=2)return;if(TTS){busyTil=performance.now()+4000;TTS.speak(t,{rate:1.2,language:"en"}).then(()=>{busyTil=0}).catch(e=>{busyTil=0;const c=e&&e.code;if(c=="not_granted"){TTS=null;webSpeak(t)}else if(c!="rate_limited"&&c!="busy"&&c!="viewer_stopped")webSpeak(t)});return}webSpeak(t)}
+function hush(){busyTil=0;try{TTS&&TTS.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+function callout(t){if(!S.voice)return;$("tC").textContent=t;$("tC").classList.remove("pop");void $("tC").offsetWidth;$("tC").classList.add("pop");speak(t)}
+function coachTick(){const p=T.ph[T.j];if(!p||!p.co||!S.voice||!T.run||T.fin)return;const n=performance.now();if(n<T.nc||n<busyTil)return;
+  const P=pool(p.co);let c;do{c=P[Math.floor(Math.random()*P.length)]}while(c==T.lastC&&P.length>1);T.lastC=c;callout(c);const g=GAP[p.co][S.vpace];T.nc=n+(g-.5+Math.random()*1.5)*1000}
+function drawCoach(){const v=["off","text only","voice"][S.voice],pc=["easy","normal","fast"][S.vpace];$("tV").textContent="Coach: "+v;$("tPace").textContent="Callout pace: "+pc;$("tPace").hidden=!S.voice;$("tStyle").textContent="Style: "+(S.style==1?"boxing only":"full MMA");$("tStyle").hidden=!S.voice}
+let T=null;
+function startTimer(title,tm,onDone,isDone){initAudio();try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>wl=l).catch(()=>{})}catch(e){}
+  T={tm,title,onDone,isDone,ph:[{l:"Get ready",s:10,t:"rest"}].concat(phases(tm)),j:0,left:10,run:true,last:performance.now(),fin:false,nc:0,lastC:""};
+  if(S.voice==2&&!TTS){try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance("Get ready");u.lang="en-US";speechSynthesis.speak(u)}}catch(e){}}
+  $("tC").textContent="";drawCoach();
+  $("tBlk").textContent=title;$("timer").hidden=false;$("tP").textContent="Pause";$("tSkip").textContent="Skip";drawT();clearInterval(T.h);T.h=setInterval(tick,200)}
+function tick(){if(!T||!T.run||T.fin)return;const n=performance.now(),dt=(n-T.last)/1000;T.last=n;const prev=Math.ceil(T.left);T.left-=dt;const now=Math.ceil(T.left);if(now<prev&&now<=3&&now>0)beep(660,.12);if(T.left<=0)next();coachTick();drawT()}
+function next(){T.j++;if(T.j>=T.ph.length){T.fin=true;beep(880,.25);setTimeout(()=>beep(880,.25),300);setTimeout(()=>beep(1180,.5),600);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}drawT();return}const p=T.ph[T.j];T.left=p.s;hush();$("tC").textContent="";T.nc=performance.now()+1800;if(p.say)callout(p.say);beep(p.t=="rest"?440:p.t=="burst"?1180:880,.4);try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}}
+function drawT(){if(!T)return;const el=$("timer");if(T.fin){el.className="timer done";$("tC").textContent="";$("tL").textContent="Objective complete";$("tT").textContent="Clear";const dn=T.isDone();$("tN").textContent=dn?"Already marked done.":"Mark it done to claim the XP.";$("tB").style.width="100%";$("tP").textContent=dn?"Close":"Mark done";$("tSkip").textContent="Restart";return}
+  const p=T.ph[T.j],nx=T.ph[T.j+1];el.className="timer "+(p.t=="rest"?"":p.t);$("tL").textContent=p.l;$("tT").textContent=mmss(Math.ceil(T.left));$("tN").textContent=nx?"Next: "+nx.l+" ("+mmss(nx.s)+")":"Last one";$("tB").style.width=(100*(1-T.left/p.s))+"%"}
+function closeT(){hush();if(T)clearInterval(T.h);T=null;$("timer").hidden=true;try{wl&&wl.release();wl=null}catch(e){}}
+$("tP").onclick=()=>{if(!T)return;if(T.fin){if(!T.isDone())T.onDone();closeT();return}T.run=!T.run;T.last=performance.now();if(!T.run)hush();$("tP").textContent=T.run?"Pause":"Resume"};
+$("tV").onclick=()=>{S.voice=(S.voice+2)%3;if(!S.voice){hush();$("tC").textContent=""}if(S.voice==2)speak("Coach on");save();drawCoach()};
+$("tPace").onclick=()=>{S.vpace=(S.vpace+1)%3;save();drawCoach()};
+$("tStyle").onclick=()=>{S.style=S.style==1?0:1;save();drawCoach();if(T)T.nc=0;renderTrain()};
+$("tSkip").onclick=()=>{if(!T)return;if(T.fin){startTimer(T.title,T.tm,T.onDone,T.isDone);return}next();drawT()};
+$("tX").onclick=closeT;
+function dqDone(){const b=snap();S.dq[today()]=true;commit(b)}
+function penDone(){if(!penaltyActive())return;const b=snap();S.pen[today()]=true;commit(b);toast("Penalty cleared. Streak saved.",true)}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.w){W=+t.dataset.w;setView("train");renderAll();return}
+  if(t.dataset.d){D=t.dataset.d;renderTrain();return}
+  if(t.dataset.k){toggle(t.dataset.k);return}
+  if(t.dataset.s){toggleSet(t.dataset.s);return}
+  if(t.dataset.ex){openEx(t.dataset.ex);return}
+  if(t.dataset.t){const x=sess(W,D),list=S.travel?x.alt:x.b,i=+t.dataset.t,k=`${ck(W,D)}-${S.travel?"t":"g"}-${i}`;startTimer(list[i].t,list[i].tm,()=>toggle(k),()=>!!S.done[k]);return}
+  if(t.dataset.tq=="dq"){startTimer("Daily quest",seq(dqList()),dqDone,()=>!!S.dq[today()]);return}
+  if(t.dataset.tq=="pen"){startTimer("Penalty quest",seq(PEN),penDone,()=>!!S.pen[today()]);return}
+  if(t.dataset.sv){logRec(t.dataset.sv,false);return}
+  if(t.dataset.fx){logRec(t.dataset.fx,true);return}
+  if(t.dataset.c){cat=t.dataset.c;renderEx();return}
+  if(t.dataset.v){setView(t.dataset.v);return}
+  if(t.id=="bag"){const b=snap(),m=((S.bag?2:S.bob?1:0)+1)%3;S.bag=m==2;S.bob=m==1;commit(b);toast(m==2?"Heavy bag: bag rounds and shin conditioning are on.":m==1?"BOB only: technique and fight rounds use the BOB, with shadowbox rounds kept.":"No bag: striking runs as shadowboxing with bands.");return}
+  if(t.id=="tbar"){const b=snap();S.tbar=!S.tbar;commit(b);toast(S.tbar?"Trap bar on: retest your deadlift and use Fix to update the record.":"Straight-bar deadlift and jump shrugs are back.",true);return}
+  if(t.id=="camp"){const b=snap();S.camp=!S.camp;if(S.camp)S.campStart=today();commit(b);return}
+  switch(t.id){
+    case "travel":{const b=snap();S.travel=!S.travel;commit(b);return}
+    case "dqDone":dqDone();return;
+    case "dqUndo":{const b=snap();delete S.dq[today()];commit(b);return}
+    case "penDone":penDone();return;
+    case "prevW":if(W>1){W--;renderAll()}return;
+    case "nextW":if(W<16){W++;renderAll()}return;
+    case "allDone":{const b=snap(),x=sess(W,D),m=S.travel?"t":"g";(S.travel?x.alt:x.b).forEach((_,i)=>setBlock(`${ck(W,D)}-${m}-${i}`,true));fixCl();commit(b);stopRest();return}
+    case "reset":{const b=snap(),x=sess(W,D),m=S.travel?"t":"g";(S.travel?x.alt:x.b).forEach((_,i)=>setBlock(`${ck(W,D)}-${m}-${i}`,false));fixCl();commit(b);return}
+    case "restOpen":startRest(90,"Manual rest");return;
+    case "rankUp":{if(!eligible())return;const b=snap();if(S.rank<5){S.rank++;S.ups.push(today());W=1;toast("Rank up: "+RANKS[S.rank]+"-Rank. New quests unlocked.",true)}else{S.monster=true;toast("Title earned: Monster",true)}commit(b);setView("train");scrollTo(0,0);return}
+    case "shX":$("sheet").hidden=true;return;
+  }
+});
+$("sheet").addEventListener("click",e=>{if(e.target.id=="sheet")$("sheet").hidden=true});
+document.addEventListener("keydown",e=>{if(e.key=="Escape"){if(!$("timer").hidden)closeT();else $("sheet").hidden=true}if(e.key==" "&&T&&!$("timer").hidden){e.preventDefault();$("tP").click()}});
+$("q").addEventListener("input",renderEx);
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["train","gate","skills","codex","sys"].includes(h))setView(h)});
+
+/* ---------- backup ---------- */
+const APP=true;let bkArm=false;
+const bkJSON=()=>JSON.stringify(Object.assign({app:"monster-protocol",v:1},S));
+$("bkFile").hidden=!APP;
+$("bkCopy").onclick=async()=>{const t=bkJSON();$("bkText").value=t;$("bkText").select();try{await navigator.clipboard.writeText(t);$("bkMsg").textContent="Copied. Paste it into the app's import box."}catch(e){$("bkMsg").textContent="Copy blocked: the text is selected above, copy it manually."}};
+$("bkFile").onclick=()=>{try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([bkJSON()],{type:"application/json"}));a.download="monster-protocol-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove()}catch(e){$("bkMsg").textContent="Download failed. Use Copy instead."}};
+$("bkImport").onclick=()=>{let d;try{d=JSON.parse($("bkText").value)}catch(e){$("bkMsg").textContent="That isn't a valid backup.";return}
+  if(!d||d.app!=="monster-protocol"){$("bkMsg").textContent="That isn't a Monster Protocol backup.";return}
+  if(!bkArm){bkArm=true;$("bkImport").textContent="Tap again: this replaces your current progress";setTimeout(()=>{bkArm=false;$("bkImport").textContent="Import pasted progress"},6000);return}
+  bkArm=false;$("bkImport").textContent="Import pasted progress";const b=snap();S=clean(d);if(!S.start)S.start=today();pickCurrent();commit(b);$("bkMsg").textContent="Progress imported.";toast("Progress imported",true)};
+
+/* ---------- local storage only (standalone app) ---------- */
+function push(){}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if("serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+
+pickCurrent();renderAll();
+const h0=location.hash.slice(1);setView(["train","gate","skills","codex","sys"].includes(h0)?h0:"train");
+try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+}
+</script>
+</body>
+</html>
