@@ -1,0 +1,14 @@
+{
+  "appId": "com.monsterprotocol.app",
+  "appName": "Monster Protocol",
+  "webDir": "app",
+  "backgroundColor": "#04070f",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

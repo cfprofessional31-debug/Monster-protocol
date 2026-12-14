@@ -39,3 +39,11 @@ If you still hear nothing, the callouts always show on screen too (Coach: text o
 - **Back up now and then:** System > Download backup file. Your progress lives only on your phone in this version; if you clear Vanadium's site data or uninstall the app, it's gone without a backup.
 - **Updates:** start a Claude Code session on the `monster-protocol` repository and describe the change. When it's pushed, the app picks it up the next time you open it with a connection.
 - **Want a real APK instead?** Ask Claude Code to do section 3 of CLAUDE.md. Most people don't need it.
+
+## Android app (APK)
+
+There is also a real Android app, built with Capacitor from the same `app/` folder (`android/`, `capacitor.config.json`). It's installed by hand (sideloaded), never published to any store.
+
+- It keeps its own progress, separate from the Vanadium version. Move progress with System > Copy progress, then Import.
+- In the APK, back up with **Copy progress** (the download button is hidden there).
+- Updates: ask Claude Code to rebuild the APK. It must be signed with **your saved signing key** (`monster-protocol-release.jks` and its password file), which is never stored in this repository. Without that key, Android won't install an update over your current app.
